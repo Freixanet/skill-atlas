@@ -7,7 +7,7 @@ const fixture = { title: 'Álgebra lineal' };
 const citation = { url: 'https://ocw.mit.edu/', title: 'MIT OpenCourseWare' };
 
 test('OpenAI sends the selected key, web search and inline PDFs to Responses', async (t) => {
-  const mocked = t.mock.method(globalThis, 'fetch', async (url, init) => {
+  const mocked = t.mock.method(globalThis, 'fetch', async (url: RequestInfo | URL, init?: RequestInit) => {
     assert.equal(url, 'https://api.openai.com/v1/responses');
     assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer mock-openai-key');
     assert.equal(init?.redirect, 'error');
@@ -43,7 +43,7 @@ test('Claude sends only the selected key and resumes a paused web search', async
     content: [{ type: 'web_search_result', ...citation, encrypted_content: 'opaque' }],
   };
   let calls = 0;
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
+  t.mock.method(globalThis, 'fetch', async (url: RequestInfo | URL, init?: RequestInit) => {
     assert.equal(url, 'https://api.anthropic.com/v1/messages');
     const headers = new Headers(init?.headers);
     assert.equal(headers.get('x-api-key'), 'mock-claude-key');

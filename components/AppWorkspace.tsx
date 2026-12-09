@@ -606,6 +606,7 @@ export function AppWorkspace() {
 
         {/* Hero Visual Map */}
         <MapCanvas
+          key={activeCurriculum.id}
           curriculum={activeCurriculum}
           selectedUnitId={selectedUnit?.id ?? 'U1'}
           onSelectUnit={(uid) => setSelectedUnitId(uid)}

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo } from 'react';
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 import { computeDagLayout } from '@/lib/curriculum-engine';
+import { useMapViewport } from '@/hooks/use-map-viewport';
 import { displayFont, monoFont } from '@/lib/fonts';
 import type { Curriculum, CurriculumUnit } from '@/lib/types';
 
@@ -43,8 +44,7 @@ export function MapCanvas({
   selectedUnitId,
   onSelectUnit,
 }: MapCanvasProps) {
-  const [zoom, setZoom] = useState<number>(1);
-  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const helpId = useId();
 
   const dag = useMemo(
     () =>
@@ -69,6 +69,8 @@ export function MapCanvas({
     PAD_X * 2 + dag.maxColumns * NODE_W + Math.max(0, dag.maxColumns - 1) * COL_GAP;
   const canvasH =
     PAD_Y * 2 + dag.maxRows * NODE_H + Math.max(0, dag.maxRows - 1) * ROW_GAP;
+  const viewport = useMapViewport({ width: canvasW, height: canvasH });
+  const { x, y, zoom } = viewport.camera;
 
   const nodePositions = useMemo(() => {
     const map = new Map<string, { x: number; y: number }>();
@@ -102,48 +104,44 @@ export function MapCanvas({
     });
   }, [dag.edges, selectedUnitId]);
 
-  function handleFitToScreen() {
-    const el = viewportRef.current;
-    if (!el) return;
-    const availableW = el.clientWidth - 24;
-    if (availableW <= 0) return;
-    const fitted = Math.min(1, Math.max(0.6, Number((availableW / canvasW).toFixed(2))));
-    setZoom(fitted);
-  }
-
-  const isZoomedIn = zoom > 1;
-
   return (
-    <div className="relative rounded-2xl border border-slate-200/90 bg-[#fafbfd] overflow-hidden">
-      {/* Dot-Grid Stage: Scrollbars hidden on desktop unless zoomed in */}
+    <div className="relative rounded-2xl border border-slate-200/90 bg-[#fafbfd] overflow-hidden pb-14">
       <div
-        ref={viewportRef}
+        ref={viewport.viewportRef}
         data-testid="map-canvas-viewport"
-        className={`relative pb-14 ${
-          isZoomedIn
-            ? 'overflow-auto max-h-[560px]'
-            : 'overflow-x-auto lg:overflow-hidden overflow-y-hidden'
+        role="region"
+        aria-label="Pizarra del mapa"
+        aria-describedby={helpId}
+        tabIndex={0}
+        onPointerDown={viewport.onPointerDown}
+        onPointerMove={viewport.onPointerMove}
+        onPointerUp={viewport.onPointerEnd}
+        onPointerCancel={viewport.onPointerEnd}
+        onLostPointerCapture={viewport.onPointerEnd}
+        onKeyDown={viewport.onKeyDown}
+        onClickCapture={(event) => {
+          if (event.detail > 0 && viewport.suppressClick.current) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        className={`relative overflow-clip touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 ${
+          viewport.isDragging ? 'cursor-grabbing [&_button]:cursor-grabbing' :
+            viewport.spacePanning ? 'cursor-grab [&_button]:cursor-grab' : 'cursor-grab'
         }`}
         style={{
+          height: Math.min(canvasH, 504),
           backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
           backgroundSize: '20px 20px',
+          backgroundPosition: `${x}px ${y}px`,
         }}
       >
-        <div
-          style={{
-            width: canvasW * zoom,
-            height: canvasH * zoom,
-            minWidth: '100%',
-          }}
-          className="relative flex items-center justify-center"
-        >
           <div
-            className="relative origin-top-left transition-transform duration-150"
+            className="absolute left-0 top-0 origin-top-left"
             style={{
               width: canvasW,
               height: canvasH,
-              transform: `scale(${zoom})`,
-              transformOrigin: 'top left',
+              transform: `translate3d(${x}px, ${y}px, 0) scale(${zoom})`,
             }}
           >
             {/* Smooth Cubic Bezier Connectors + Explicit Full Symmetrical Solid Arrowheads */}
@@ -203,6 +201,11 @@ export function MapCanvas({
                   key={node.unit.id}
                   type="button"
                   onClick={() => onSelectUnit(node.unit.id)}
+                  onFocus={(event) => {
+                    if (event.currentTarget.matches(':focus-visible')) {
+                      viewport.reveal(pos, { width: NODE_W, height: NODE_H });
+                    }
+                  }}
                   aria-pressed={isSelected}
                   aria-label={`${paddedNum}. ${node.unit.title}`}
                   style={{
@@ -240,14 +243,13 @@ export function MapCanvas({
               );
             })}
           </div>
-        </div>
       </div>
 
       {/* Minimal Floating Zoom Bar */}
       <div className="absolute bottom-3 left-3.5 z-10 inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-1.5 py-1 shadow-xs">
         <button
           type="button"
-          onClick={() => setZoom((z) => Math.min(1.25, Number((z + 0.1).toFixed(2))))}
+          onClick={() => viewport.zoomAtCenter(1.15)}
           aria-label="Acercar mapa"
           className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
         >
@@ -255,7 +257,7 @@ export function MapCanvas({
         </button>
         <button
           type="button"
-          onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.1).toFixed(2))))}
+          onClick={() => viewport.zoomAtCenter(1 / 1.15)}
           aria-label="Alejar mapa"
           className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
         >
@@ -269,7 +271,7 @@ export function MapCanvas({
         <span className="w-px h-4 bg-slate-200 mx-0.5" aria-hidden="true" />
         <button
           type="button"
-          onClick={handleFitToScreen}
+          onClick={viewport.fit}
           aria-label="Ajustar mapa a la pantalla"
           title="Centrar"
           className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
@@ -278,7 +280,7 @@ export function MapCanvas({
         </button>
         <button
           type="button"
-          onClick={() => setZoom(1)}
+          onClick={viewport.reset}
           aria-label="Restablecer zoom al 100%"
           title="100%"
           className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
@@ -287,9 +289,11 @@ export function MapCanvas({
         </button>
       </div>
 
-      {/* Subtle Hint */}
-      <p className="hidden sm:block absolute bottom-4 right-4 z-10 text-xs text-slate-500 select-none">
-        Haz clic en cualquier paso para ver sus temas y libros
+      <p id={helpId} className="sr-only">
+        Arrastra o usa las flechas para moverte. Usa los controles de zoom o pellizca la pizarra para acercar o alejar.
+      </p>
+      <p aria-hidden="true" className="hidden sm:block absolute bottom-4 right-4 z-10 text-xs text-slate-500 select-none">
+        Arrastra para moverte · Ctrl o ⌘ + rueda para zoom
       </p>
     </div>
   );
