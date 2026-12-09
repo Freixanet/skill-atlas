@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "Curriculum": {
+      "title": "Curriculum",
+      "description": "Master File (Archivo Maestro) representing a complete discipline or topic with Global-First axes, primary library, atomic blocks, DAG units, and conceptual debt.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "lane": {
+          "type": "string",
+          "enum": ["A", "B", "C"],
+          "maxLength": 2
+        },
+        "academicAxis": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "eliteAxis": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "frontierAxis": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "projectContext": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "epistemicBoundaryNote": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "activeUnitId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "activeBlockId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "activePlane": {
+          "type": "integer"
+        },
+        "turnCount": {
+          "type": "integer"
+        },
+        "cumulativeAuditsCompleted": {
+          "type": "integer"
+        },
+        "sources": {
+          "type": "array",
+          "description": "Primary library sources [L01..LN], max 80 entries"
+        },
+        "blocks": {
+          "type": "array",
+          "description": "Atomic curriculum blocks [B01..BN], max 80 entries"
+        },
+        "units": {
+          "type": "array",
+          "description": "DAG learning units [U1..UM], max 30 entries"
+        },
+        "debts": {
+          "type": "array",
+          "description": "Pending conceptual debts or temporary simplifications, max 40 entries"
+        },
+        "loadedPdfIds": {
+          "type": "array",
+          "description": "Source IDs currently marked as attached in literal mode, max 40 entries"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "lane",
+        "academicAxis",
+        "eliteAxis",
+        "frontierAxis",
+        "projectContext",
+        "epistemicBoundaryNote",
+        "activeUnitId",
+        "activeBlockId",
+        "activePlane",
+        "turnCount",
+        "cumulativeAuditsCompleted",
+        "sources",
+        "blocks",
+        "units",
+        "debts",
+        "loadedPdfIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SessionTurn": {
+      "title": "SessionTurn",
+      "description": "Individual study or virgin exam interaction turn under a curriculum.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "curriculumId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["study", "exam", "cumulative"],
+          "maxLength": 20
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "maxLength": 20
+        },
+        "unitId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "blockId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "plane": {
+          "type": "integer"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        },
+        "epistemicTag": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sourceAnchor": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["none", "APROBADO", "BLOQUEADO"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "curriculumId",
+        "mode",
+        "role",
+        "unitId",
+        "blockId",
+        "plane",
+        "content",
+        "epistemicTag",
+        "sourceAnchor",
+        "verdict",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/curricula/{curriculumId}": {
+      "schema": { "$ref": "#/entities/Curriculum" },
+      "description": "User-owned Master File curricula with DAG units, atomic blocks, and primary library metadata."
+    },
+    "/curricula/{curriculumId}/turns/{turnId}": {
+      "schema": { "$ref": "#/entities/SessionTurn" },
+      "description": "Study and isolated blind-exam turns scoped to a parent curriculum."
+    }
+  }
+}

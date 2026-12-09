@@ -1,0 +1,180 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidListOfMaps(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is map);
+    }
+
+    function isValidListOfStrings(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidCurriculum(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'lane', 'academicAxis', 'eliteAxis', 'frontierAxis',
+          'projectContext', 'epistemicBoundaryNote', 'activeUnitId', 'activeBlockId',
+          'activePlane', 'turnCount', 'cumulativeAuditsCompleted',
+          'sources', 'blocks', 'units', 'debts', 'loadedPdfIds',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'lane', 'academicAxis', 'eliteAxis', 'frontierAxis',
+          'projectContext', 'epistemicBoundaryNote', 'activeUnitId', 'activeBlockId',
+          'activePlane', 'turnCount', 'cumulativeAuditsCompleted',
+          'sources', 'blocks', 'units', 'debts', 'loadedPdfIds',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.title, 1, 200)
+        && data.lane in ['A', 'B', 'C']
+        && isValidString(data.academicAxis, 0, 1200)
+        && isValidString(data.eliteAxis, 0, 1200)
+        && isValidString(data.frontierAxis, 0, 1200)
+        && isValidString(data.projectContext, 0, 800)
+        && isValidString(data.epistemicBoundaryNote, 0, 1200)
+        && isValidString(data.activeUnitId, 0, 32)
+        && isValidString(data.activeBlockId, 0, 32)
+        && data.activePlane is int && data.activePlane >= 1 && data.activePlane <= 4
+        && data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 500
+        && data.cumulativeAuditsCompleted is int && data.cumulativeAuditsCompleted >= 0 && data.cumulativeAuditsCompleted <= 100
+        && isValidListOfMaps(data.sources, 80)
+        && isValidListOfMaps(data.blocks, 80)
+        && isValidListOfMaps(data.units, 30)
+        && isValidListOfMaps(data.debts, 40)
+        && isValidListOfStrings(data.loadedPdfIds, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTurn(data, parentCurriculumId) {
+      return data.keys().hasAll([
+          'ownerId', 'curriculumId', 'mode', 'role', 'unitId', 'blockId',
+          'plane', 'content', 'epistemicTag', 'sourceAnchor', 'verdict', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'curriculumId', 'mode', 'role', 'unitId', 'blockId',
+          'plane', 'content', 'epistemicTag', 'sourceAnchor', 'verdict', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.curriculumId)
+        && data.curriculumId == parentCurriculumId
+        && data.mode in ['study', 'exam', 'cumulative']
+        && data.role in ['user', 'assistant']
+        && isValidString(data.unitId, 0, 32)
+        && isValidString(data.blockId, 0, 32)
+        && data.plane is int && data.plane >= 1 && data.plane <= 4
+        && isValidString(data.content, 1, 16000)
+        && isValidString(data.epistemicTag, 0, 120)
+        && isValidString(data.sourceAnchor, 0, 400)
+        && data.verdict in ['none', 'APROBADO', 'BLOQUEADO']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Curricula Collection ---
+    match /curricula/{curriculumId} {
+      allow get: if isSignedIn()
+        && isValidId(curriculumId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(curriculumId)
+        && isValidCurriculum(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(curriculumId)
+        && isValidCurriculum(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Study / exam progress & session state update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeUnitId', 'activeBlockId', 'activePlane', 'turnCount',
+            'cumulativeAuditsCompleted', 'units', 'blocks', 'debts',
+            'loadedPdfIds', 'projectContext', 'updatedAt'
+          ])
+          ||
+          // Action 2: Zoom micro-curricular auto-healing (adds blocks/sources/units)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sources', 'blocks', 'units', 'debts', 'epistemicBoundaryNote', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(curriculumId)
+        && existing().ownerId == request.auth.uid;
+
+      // --- Master Gate Subcollection: Session Turns ---
+      match /turns/{turnId} {
+        allow get: if isSignedIn()
+          && isValidId(curriculumId)
+          && isValidId(turnId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/curricula/$(curriculumId))
+          && get(/databases/$(database)/documents/curricula/$(curriculumId)).data.ownerId == request.auth.uid;
+
+        allow list: if isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/curricula/$(curriculumId))
+          && get(/databases/$(database)/documents/curricula/$(curriculumId)).data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(curriculumId)
+          && isValidId(turnId)
+          && isValidTurn(incoming(), curriculumId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/curricula/$(curriculumId))
+          && get(/databases/$(database)/documents/curricula/$(curriculumId)).data.ownerId == request.auth.uid;
+
+        // Append-only exam & study audit trail: no client updates
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(curriculumId)
+          && isValidId(turnId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/curricula/$(curriculumId))
+          && get(/databases/$(database)/documents/curricula/$(curriculumId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

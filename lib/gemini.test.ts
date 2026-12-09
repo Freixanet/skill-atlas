@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  extractJsonObject,
+  formatGeminiError,
+  isQuotaOrRateLimitError,
+  ORCHESTRATOR_MODEL,
+} from './gemini';
+
+test('ORCHESTRATOR_MODEL uses cost-effective Gemini 4 Hydrogen without silent downgrade', () => {
+  assert.equal(ORCHESTRATOR_MODEL, 'gemini-4-hydrogen');
+});
+
+test('isQuotaOrRateLimitError detects 429 and RESOURCE_EXHAUSTED errors cleanly', () => {
+  const raw429 = new Error(
+    '{"error":{"code":429,"message":"You exceeded your current quota","status":"RESOURCE_EXHAUSTED"}}'
+  );
+  assert.equal(isQuotaOrRateLimitError(raw429), true);
+  assert.equal(isQuotaOrRateLimitError({ status: 429, message: 'Too Many Requests' }), true);
+  assert.equal(isQuotaOrRateLimitError(new Error('SyntaxError: unexpected token')), false);
+});
+
+test('formatGeminiError maps raw JSON quota errors to plain Spanish guidance with HTTP 429', () => {
+  const raw429 = new Error(
+    '{"error":{"code":429,"message":"You exceeded your current quota","status":"RESOURCE_EXHAUSTED"}}'
+  );
+  const formatted = formatGeminiError(raw429);
+  assert.equal(formatted.status, 429);
+  assert.match(formatted.message, /cuota/i);
+  assert.match(formatted.message, /Settings > Secrets/);
+  assert.equal(formatted.message.includes('RESOURCE_EXHAUSTED'), false);
+});
+
+test('extractJsonObject parses fenced JSON blocks reliably', () => {
+  const parsed = extractJsonObject<{ title: string }>('Aquí tienes:\n```json\n{"title":"Rust"}\n```');
+  assert.equal(parsed.title, 'Rust');
+});

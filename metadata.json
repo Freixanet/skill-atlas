@@ -1,0 +1,6 @@
+{
+  "name": "Sin Huecos",
+  "description": "Orquestador autónomo Global-First de aprendizaje sin huecos, grafo de dependencias (DAG), biblioteca primaria y sesiones de estudio ADHD-proof.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
