@@ -62,12 +62,12 @@ Explícame el primer tema de forma clara, concreta y con un caso real antes de p
 
       {blocks.length > 0 && (
         <div className="border-t border-slate-100 pt-4">
-          <h3 className="text-sm font-semibold text-slate-900">Temas del paso</h3>
-          <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm marker:text-slate-500">
+          <h3 id="step-topics-title" className="text-sm font-semibold text-slate-900">Temas del paso</h3>
+          <ol aria-labelledby="step-topics-title" className="mt-3 grid list-inside list-decimal gap-3 lg:grid-cols-2">
             {blocks.map((block) => (
-              <li key={block.id} className="pl-1">
-                <p className="font-semibold text-slate-900">{block.title}</p>
-                <p className="mt-0.5 leading-relaxed text-slate-600">{block.competencies}</p>
+              <li key={block.id} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4 marker:font-semibold marker:text-indigo-700">
+                <h4 className="inline font-semibold leading-snug wrap-anywhere text-slate-900">{block.title}</h4>
+                <p className="mt-2 text-sm leading-relaxed wrap-anywhere text-slate-700 sm:text-base">{block.competencies}</p>
               </li>
             ))}
           </ol>
