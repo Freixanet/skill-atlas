@@ -3,6 +3,7 @@ import {
   getGeminiClient,
   extractCitations,
   extractJsonObject,
+  formatGeminiError,
   ORCHESTRATOR_MODEL,
   SKILL_SYSTEM_CONSTITUTION,
 } from '@/lib/gemini';
@@ -178,7 +179,7 @@ REGLAS DE AVANCE:
     }
     parts.push({ text: promptText });
 
-    const ai = getGeminiClient();
+    const ai = getGeminiClient(req.headers.get('authorization'));
     const response = await ai.models.generateContent({
       model: ORCHESTRATOR_MODEL,
       contents: { parts },
@@ -281,7 +282,7 @@ REGLAS DE AVANCE:
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Error al procesar el turno de estudio.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    const formatted = formatGeminiError(error);
+    return NextResponse.json({ error: formatted.message }, { status: formatted.status });
   }
 }

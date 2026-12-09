@@ -19,6 +19,7 @@ import { AllSourcesModal } from './AllSourcesModal';
 import { StudyModeModal } from './StudyModeModal';
 import { ExploreModal } from './ExploreModal';
 import { BookCover } from './BookCover';
+import { GeminiSettings } from './GeminiSettings';
 import { getApiUrl } from '@/lib/api-url';
 import { generateMasterMarkdown, getUnitSources } from '@/lib/curriculum-engine';
 import { displayFont, monoFont } from '@/lib/fonts';
@@ -56,6 +57,7 @@ export function AppWorkspace() {
   const [topicInput, setTopicInput] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [geminiApiKey, setGeminiApiKey] = useState<string | null>(null);
   const [copiedMap, setCopiedMap] = useState(false);
   const [showAllSources, setShowAllSources] = useState(false);
   const [showStudyMode, setShowStudyMode] = useState(false);
@@ -190,7 +192,10 @@ export function AppWorkspace() {
 
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(geminiApiKey ? { Authorization: `Gemini ${geminiApiKey}` } : {}),
+        },
         body: JSON.stringify({ topic: cleaned }),
       });
       const data = await res.json();
@@ -383,11 +388,12 @@ export function AppWorkspace() {
             </button>
           </form>
 
-          {/* Right: Borderless Ghost Actions (Copiar mapa + Guardar with Bookmark ribbon) */}
+          {/* Right: Copy, save and Gemini settings */}
           <div className="order-2 lg:order-3 flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={handleCopyCompleteMap}
+              aria-label={copiedMap ? 'Mapa copiado' : 'Copiar mapa'}
               className="inline-flex items-center gap-1.5 px-2.5 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               {copiedMap ? (
@@ -395,7 +401,7 @@ export function AppWorkspace() {
               ) : (
                 <Copy className="w-4 h-4 text-slate-500" />
               )}
-              <span>{copiedMap ? 'Copiado' : 'Copiar mapa'}</span>
+              <span className="hidden min-[375px]:inline">{copiedMap ? 'Copiado' : 'Copiar mapa'}</span>
             </button>
 
             {user ? (
@@ -421,6 +427,13 @@ export function AppWorkspace() {
                 <span className="hidden sm:inline">{authLoading ? '...' : 'Guardar'}</span>
               </button>
             )}
+            <GeminiSettings
+              hasKey={geminiApiKey !== null}
+              onChange={(apiKey) => {
+                setGeminiApiKey(apiKey);
+                setCreateError(null);
+              }}
+            />
           </div>
         </div>
 

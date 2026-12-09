@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     }
 
     const detected = detectInputLane(topic, body.explicitLane);
-    const ai = getGeminiClient();
+    const ai = getGeminiClient(req.headers.get('authorization'));
 
     const laneGuidance =
       detected.lane === 'A'

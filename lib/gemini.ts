@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from '@google/genai';
+import { isGeminiApiKey } from './gemini-key';
 import type { GroundingCitation } from './types';
 
 /**
@@ -7,12 +8,20 @@ import type { GroundingCitation } from './types';
  */
 export const ORCHESTRATOR_MODEL = 'gemini-4-hydrogen';
 
-export function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+class GeminiKeyError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export function getGeminiClient(authorization: string | null): GoogleGenAI {
+  const credential = /^Gemini(?:\s+(.*))?$/i.exec(authorization ?? '');
+  const apiKey = credential ? credential[1] ?? '' : process.env.GEMINI_API_KEY;
+  if (credential && !isGeminiApiKey(apiKey ?? '')) {
+    throw new GeminiKeyError(400, 'Revisa el formato de la clave de Gemini en el avatar.');
+  }
   if (!apiKey) {
-    throw new Error(
-      'No se encontró la clave GEMINI_API_KEY en el entorno del servidor. Configúrala en Settings > Secrets.'
-    );
+    throw new GeminiKeyError(401, 'Abre el avatar y configura tu clave de Gemini para crear un mapa.');
   }
   return new GoogleGenAI({
     apiKey,
@@ -68,6 +77,8 @@ export function isTransientRetryableError(err: unknown): boolean {
 }
 
 export function formatGeminiError(err: unknown): { status: number; message: string } {
+  if (err instanceof GeminiKeyError) return { status: err.status, message: err.message };
+
   const raw = extractErrorMessage(err);
   const lower = raw.toLowerCase();
 
@@ -75,20 +86,22 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
     return {
       status: 429,
       message:
-        'Se ha alcanzado el límite de cuota de tu clave de Gemini API. Para mantener la máxima calidad y verificación web real, espera un minuto e inténtalo de nuevo o selecciona una clave con facturación activa en Settings > Secrets.',
+        'Se ha alcanzado el límite de cuota de Gemini. Espera un minuto e inténtalo de nuevo o usa otra clave desde el avatar.',
     };
   }
 
   if (
     lower.includes('permission_denied') ||
     lower.includes('api_key_invalid') ||
-    lower.includes('gemini_api_key') ||
+    lower.includes('api key not valid') ||
+    lower.includes('unauthenticated') ||
+    lower.includes('"code":401') ||
     lower.includes('"code":403')
   ) {
     return {
       status: 403,
       message:
-        'La clave de la API de Gemini no es válida o no tiene permisos. Revísala en Settings > Secrets.',
+        'Gemini rechazó la clave o sus permisos. Revísala en el avatar.',
     };
   }
 
@@ -101,7 +114,7 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
 
   return {
     status: 500,
-    message: 'No se pudo generar el mapa en este momento. Inténtalo de nuevo en unos segundos.',
+    message: 'No se pudo completar la solicitud a Gemini. Inténtalo de nuevo en unos segundos.',
   };
 }
 

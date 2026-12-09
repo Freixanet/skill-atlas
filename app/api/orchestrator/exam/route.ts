@@ -3,6 +3,7 @@ import {
   getGeminiClient,
   extractCitations,
   extractJsonObject,
+  formatGeminiError,
   ORCHESTRATOR_MODEL,
   SKILL_SYSTEM_CONSTITUTION,
 } from '@/lib/gemini';
@@ -161,7 +162,7 @@ Devuelve ÚNICAMENTE un bloque JSON válido (\`\`\`json ... \`\`\`):
     }
     parts.push({ text: promptText });
 
-    const ai = getGeminiClient();
+    const ai = getGeminiClient(req.headers.get('authorization'));
     const response = await ai.models.generateContent({
       model: ORCHESTRATOR_MODEL,
       contents: { parts },
@@ -190,7 +191,7 @@ Devuelve ÚNICAMENTE un bloque JSON válido (\`\`\`json ... \`\`\`):
 
     return NextResponse.json({ turn });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Error al ejecutar el examinador independiente.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    const formatted = formatGeminiError(error);
+    return NextResponse.json({ error: formatted.message }, { status: formatted.status });
   }
 }
