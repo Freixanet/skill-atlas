@@ -36,13 +36,6 @@ import type { Curriculum } from '@/lib/types';
 
 const LOCAL_STORAGE_KEY = 'sin_huecos_curricula_v1';
 
-function getDisplayLevel(curriculum: Curriculum): string {
-  if (curriculum.level) return curriculum.level;
-  if (curriculum.lane === 'A') return 'Fundamentos';
-  if (curriculum.lane === 'B') return 'Intermedio';
-  return 'Avanzado';
-}
-
 function getDisplayDuration(curriculum: Curriculum): string {
   if (curriculum.estimatedDuration) return curriculum.estimatedDuration;
   if (curriculum.lane === 'A') return '1 semana';
@@ -287,7 +280,7 @@ export function AppWorkspace() {
     return getUnitSources(selectedUnit.id, activeCurriculum.sources, activeCurriculum.blocks);
   }, [selectedUnit, activeCurriculum.sources, activeCurriculum.blocks]);
 
-  const displayLevel = getDisplayLevel(activeCurriculum);
+  const displayLevel = activeCurriculum.level?.trim();
   const displayDuration = getDisplayDuration(activeCurriculum);
 
   return (
@@ -403,7 +396,7 @@ export function AppWorkspace() {
             </h1>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-slate-600">
               <span>{activeCurriculum.units.length} {activeCurriculum.units.length === 1 ? 'paso' : 'pasos'}</span>
-              <span>{displayLevel}</span>
+              {displayLevel && <span>{displayLevel}</span>}
               <EstimateSummary key={activeCurriculum.id} duration={displayDuration} />
             </div>
           </div>

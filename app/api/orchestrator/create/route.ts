@@ -45,17 +45,23 @@ export async function POST(req: NextRequest) {
         ? 'Carril A (Micro-tema, 2-5 min): diseña 1 unidad con 2-3 bloques atómicos ultra-enfocados y 2-3 fuentes primarias exactas.'
         : detected.lane === 'B'
           ? 'Carril B (Tema medio, 15-30 min): diseña 2-3 unidades en DAG con 5-8 bloques atómicos y 4-6 fuentes primarias exactas.'
-          : 'Carril C (Disciplina u oficio completo): ejecuta Triangulación Global en 2 Oleadas (Oleada 1: Top 1-3 Académico mundial con códigos reales, Élite Profesional internacional, Frontera State of the Art; Oleada 2: Barrido Adversarial Red-Team de micro-artesanía base, contra-canon empírico, captura de realidad sin sesgo y comercialización/regulación dual). Diseña entre 5 y 7 unidades en un DAG ESTRICTO con ramas paralelas reales (NO fila india lineal) y 14-20 bloques atómicos de alto detalle técnico cubriendo las 7 dimensiones obligatorias, con 7-12 fuentes primarias exactas (sin bloques huérfanos).';
+          : 'Carril C (Disciplina u oficio completo): diseña entre 5 y 7 unidades con ramas paralelas reales, 14-20 bloques y 7-12 fuentes primarias exactas. Cubre formación académica, práctica profesional, investigación reciente, prácticas básicas del oficio, evidencia que cuestione suposiciones comunes, observación sin sesgos y aspectos comerciales y regulatorios pertinentes. Distribuye el detalle técnico según la progresión del mapa.';
 
     const prompt = `El usuario solicita aprender: "${topic}".
 Carril seleccionado: ${detected.lane}. ${laneGuidance}
 ${body.projectContext ? `Proyecto real transversal indicado por el usuario: ${body.projectContext}` : ''}
 
-Usa búsqueda web en inglés (Google Search) para verificar syllabi reales (códigos reales de universidades Top 1-3 mundial), certificaciones/escuelas de élite, papers State of the Art y notas de replicación empírica.
+Usa búsqueda web en inglés para verificar planes de estudio reales, certificaciones, investigaciones recientes y notas de replicación empírica.
+
+Punto de partida y lenguaje del mapa:
+- El carril define la amplitud del mapa. El campo level indica el nivel de entrada. Si el usuario no indica un nivel ni conocimientos previos, asume que empieza desde cero y usa «Fundamentos», aunque la disciplina sea amplia o el tema sea especializado. Si pide otro nivel o describe experiencia previa, adapta el punto de partida a lo que indica.
+- En U1, concreta qué hará o entenderá la persona primero. Para un principiante, empieza con una tarea sencilla y representativa. Introduce los conceptos necesarios para realizarla antes de exigirlos en unidades posteriores. Si la petición es específica, explica solo la base necesaria para abordar ese tema.
+- Redacta los títulos del mapa, las unidades y los bloques en español directo. Cada título debe permitir anticipar qué se estudiará, incluso sin leer el resumen. Usa términos técnicos cuando aporten precisión y explícalos con palabras comunes al introducirlos. Reserva las siglas y los nombres en inglés para cuando ayuden a reconocer un término habitual. Revisa que el primer título se entienda sin conocer el tema.
+- Ejemplo para Texas Hold’em desde cero: «Cómo se juega una mano» como primera unidad y «Qué puedes hacer en tu turno» como uno de sus bloques. Explica las acciones con una mano de ejemplo antes de pedir análisis de estrategia.
 
 Devuelve ÚNICAMENTE un bloque JSON válido (envuelto en \`\`\`json ... \`\`\`) con esta estructura exacta:
 {
-  "title": "Nombre completo de la disciplina y ramas cubiertas en español",
+  "title": "Nombre claro y breve del tema en español",
   "lane": "${detected.lane}",
   "level": "Fundamentos" | "Intermedio" | "Avanzado",
   "estimatedDuration": "Duración estimada realista, ej: 8 semanas o 12 semanas",
@@ -78,8 +84,8 @@ Devuelve ÚNICAMENTE un bloque JSON válido (envuelto en \`\`\`json ... \`\`\`) 
   "blocks": [
     {
       "id": "B01",
-      "title": "Título técnico conciso",
-      "competencies": "Competencias concretas, herramientas, métricas y terminología en inglés",
+      "title": "Título breve que nombre lo que se aprende o practica",
+      "competencies": "Describe una acción observable y el contexto necesario para realizarla",
       "sourceIds": ["L01"],
       "axis": "Académico" | "Élite Profesional" | "Frontera",
       "unitId": "U1",
@@ -89,12 +95,12 @@ Devuelve ÚNICAMENTE un bloque JSON válido (envuelto en \`\`\`json ... \`\`\`) 
   "units": [
     {
       "id": "U1",
-      "title": "Título de la unidad",
-      "summary": "Resumen operativo de 1-2 líneas",
-      "shortSummary": "Resumen ultra-breve de 4-7 palabras (máximo 52 caracteres) que quepa en la tarjeta sin cortarse",
+      "title": "Título claro de la unidad centrado en lo que se aprende",
+      "summary": "Qué podrás hacer o explicar al terminar, en 1-2 frases",
+      "shortSummary": "Resumen de 4-7 palabras (máximo 52 caracteres) que añade un detalle concreto al título",
       "blockIds": ["B01", "B02"],
       "prerequisites": [],
-      "deliverable": "Activo externo verificable con estructura exacta",
+      "deliverable": "Una práctica o resultado concreto que permita comprobar lo aprendido",
       "status": "en_curso"
     }
   ]
@@ -171,8 +177,6 @@ REGLAS CRÍTICAS DEL JSON:
     const orphanCheck = auditZeroOrphans(blocks, sources);
     const now = new Date().toISOString();
 
-    const defaultLevel =
-      detected.lane === 'A' ? 'Fundamentos' : detected.lane === 'B' ? 'Intermedio' : 'Avanzado';
     const defaultDuration =
       detected.lane === 'A'
         ? '1 semana'
@@ -185,7 +189,7 @@ REGLAS CRÍTICAS DEL JSON:
       ownerId: 'local-user',
       title: parsed.title || topic,
       lane: detected.lane,
-      level: parsed.level?.trim() || defaultLevel,
+      level: parsed.level?.trim() || 'Fundamentos',
       estimatedDuration: parsed.estimatedDuration?.trim() || defaultDuration,
       academicAxis: parsed.academicAxis || 'Auditado vía búsqueda web Global-First',
       eliteAxis: parsed.eliteAxis || 'Auditado vía estándares profesionales globales',
