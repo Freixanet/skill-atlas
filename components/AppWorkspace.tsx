@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { MapCanvas } from './MapCanvas';
 import { AllSourcesModal } from './AllSourcesModal';
+import { EstimateSummary } from './EstimateSummary';
 import { StudyModeModal } from './StudyModeModal';
 import { ExploreModal } from './ExploreModal';
 import { BookCover } from './BookCover';
@@ -53,6 +54,7 @@ function getDisplayDuration(curriculum: Curriculum): string {
 
 export function AppWorkspace() {
   const [curricula, setCurricula] = useState<Curriculum[]>([DEMO_CURRICULUM]);
+  const [mapsHydrated, setMapsHydrated] = useState(false);
   const [activeCurriculumId, setActiveCurriculumId] = useState<string>(DEMO_CURRICULUM.id);
   const [selectedUnitId, setSelectedUnitId] = useState<string>(DEMO_CURRICULUM.units[0]?.id || 'U1');
 
@@ -118,6 +120,7 @@ export function AppWorkspace() {
       } catch {
         // Keep seed map if localStorage is unreadable
       }
+      setMapsHydrated(true);
     });
     return () => {
       cancelled = true;
@@ -126,12 +129,13 @@ export function AppWorkspace() {
 
   // Save maps locally
   useEffect(() => {
+    if (!mapsHydrated) return;
     try {
       window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(curricula));
     } catch {
       // Ignore quota errors
     }
-  }, [curricula]);
+  }, [curricula, mapsHydrated]);
 
   // Firebase Auth listener
   useEffect(() => {
@@ -565,28 +569,8 @@ export function AppWorkspace() {
                 Nivel: <span className="text-slate-700 font-medium">{displayLevel}</span>
               </span>
               <span aria-hidden="true">·</span>
-              <span>
-                Estimado: <span className="text-slate-700 font-medium">{displayDuration}</span>
-              </span>
+              <EstimateSummary key={activeCurriculum.id} duration={displayDuration} />
             </p>
-            {Boolean(activeCurriculum.verificationCitations?.length) && (
-              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-slate-600">
-                Fuentes de verificación
-                {activeCurriculum.verificationCitations?.map(({ uri, title }, index) => (
-                  <a
-                    key={uri}
-                    href={uri}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={title}
-                    aria-label={`Fuente ${index + 1}: ${title}`}
-                    className="rounded px-0.5 font-medium text-indigo-700 underline underline-offset-2"
-                  >
-                    [{index + 1}]
-                  </a>
-                ))}
-              </p>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">

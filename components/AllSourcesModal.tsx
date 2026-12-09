@@ -43,6 +43,7 @@ export function AllSourcesModal({ open, curriculum, onClose }: AllSourcesModalPr
     () => curriculum.sources.filter((s) => s.kind === 'AUTO_IA'),
     [curriculum.sources]
   );
+  const verificationSources = curriculum.verificationCitations ?? [];
 
   if (!open) return null;
 
@@ -174,6 +175,27 @@ export function AllSourcesModal({ open, curriculum, onClose }: AllSourcesModalPr
               </ul>
             )}
           </section>
+          {verificationSources.length > 0 && (
+            <details className="rounded-xl border border-slate-200 px-4 py-3 text-sm">
+              <summary className="cursor-pointer font-semibold text-slate-900">
+                Fuentes de verificación ({verificationSources.length})
+              </summary>
+              <ul className="mt-2 space-y-2 pl-4">
+                {verificationSources.map(({ uri, title }) => (
+                  <li key={uri}>
+                    <a
+                      href={uri}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="break-words font-medium text-indigo-700 underline underline-offset-2"
+                    >
+                      {title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
       </div>
     </div>
