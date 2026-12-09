@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { LocalChatGPTState } from '@/lib/local-chatgpt-types';
+import type { ChatGPTEffort, LocalChatGPTState } from '@/lib/local-chatgpt-types';
 
 type Action = 'connect' | 'reconnect' | 'switch' | 'cancel' | 'disconnect';
 
 export function useLocalChatGPT() {
   const [state, setState] = useState<LocalChatGPTState | null>(null);
   const [selectedModel, setSelectedModel] = useState('');
+  const [effortsByModel, setEffortsByModel] = useState<Record<string, ChatGPTEffort | undefined>>({});
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string>();
 
@@ -55,12 +56,22 @@ export function useLocalChatGPT() {
   }
 
   const models = state?.models ?? [];
-  const model = state?.status === 'connected' && state.sharing
-    ? models.find(({ slug }) => slug === selectedModel)?.slug ??
-      models.find(({ slug }) => slug === 'gpt-6.2-sol')?.slug ?? models[0]?.slug
+  const chosenModel = state?.status === 'connected' && state.sharing
+    ? models.find(({ slug }) => slug === selectedModel) ??
+      models.find(({ slug }) => slug === 'gpt-6.2-sol') ?? models[0]
     : undefined;
+  const model = chosenModel?.slug;
+  const reasoningEfforts = chosenModel?.reasoningEfforts ?? [];
+  const savedEffort = model ? effortsByModel[model] : undefined;
+  const reasoningEffort = savedEffort && reasoningEfforts.includes(savedEffort) ? savedEffort : undefined;
 
-  return { state, model, setSelectedModel, busy, actionError, changeSession };
+  function setReasoningEffort(value: string) {
+    if (!model) return;
+    const effort = reasoningEfforts.find((option) => option === value);
+    setEffortsByModel((previous) => ({ ...previous, [model]: effort }));
+  }
+
+  return { state, model, setSelectedModel, reasoningEfforts, reasoningEffort, setReasoningEffort, busy, actionError, changeSession };
 }
 
 export type LocalChatGPTControl = ReturnType<typeof useLocalChatGPT>;

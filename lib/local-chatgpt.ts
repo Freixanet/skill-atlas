@@ -4,7 +4,7 @@ import { constants } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import type { LocalChatGPTModel, LocalChatGPTState } from './local-chatgpt-types';
+import type { ChatGPTEffort, LocalChatGPTModel, LocalChatGPTState } from './local-chatgpt-types';
 
 type ChatGPTPart = { type: 'input_text'; text: string } |
   { type: 'input_file'; filename: string; file_data: string };
@@ -28,6 +28,7 @@ interface SdkClient {
     instructions: string;
     input: { role: 'user'; content: ChatGPTPart[] }[];
     webSearch: boolean;
+    reasoningEffort?: ChatGPTEffort;
     signal?: AbortSignal;
   }): Promise<{ text: string; sources?: { url: string; title?: string }[] }>;
 }
@@ -145,6 +146,7 @@ export function localChatGPTError(error: unknown): string {
     case 'credential_storage_unavailable':
     case 'credential_storage_invalid': return 'Desbloquea el Llavero de macOS y vuelve a intentarlo.';
     case 'model_not_available': return 'Elige un modelo disponible en tu cuenta de ChatGPT.';
+    case 'reasoning_effort_not_available': return 'Elige un nivel de razonamiento disponible para este modelo.';
     case 'web_sources_missing': return 'ChatGPT no devolvió fuentes web. Prueba otro tema o elige otro modelo en el avatar.';
   }
   if (status === 429) return 'Alcanzaste un límite de ChatGPT. Revisa el uso de tu plan.';
@@ -197,6 +199,7 @@ export async function changeLocalChatGPTSession(action: string) {
 
 export async function generateWithLocalChatGPT(
   model: string,
+  reasoningEffort: string | null,
   instructions: string,
   content: ChatGPTPart[],
   signal: AbortSignal,
@@ -207,14 +210,20 @@ export async function generateWithLocalChatGPT(
     throw Object.assign(new Error('ChatGPT plan not connected'), { code: 'sign_in_required' });
   }
   const models = await getCatalog(instance, session.profileId);
-  if (!models.some(({ slug }) => slug === model)) {
+  const selectedModel = models.find(({ slug }) => slug === model);
+  if (!selectedModel) {
     throw Object.assign(new Error('Unknown ChatGPT model'), { code: 'model_not_available' });
+  }
+  const effort = selectedModel.reasoningEfforts?.find((level) => level === reasoningEffort);
+  if (reasoningEffort !== null && !effort) {
+    throw Object.assign(new Error('Reasoning effort not available for model'), { code: 'reasoning_effort_not_available' });
   }
   return instance.client.streamResponse({
     model,
     instructions,
     input: [{ role: 'user', content }],
     webSearch: true,
+    ...(effort ? { reasoningEffort: effort } : {}),
     signal,
   });
 }

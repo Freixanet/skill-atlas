@@ -21,7 +21,6 @@ import { ExploreModal } from './ExploreModal';
 import { BookCover } from './BookCover';
 import { AiSettings } from './AiSettings';
 import { useLocalChatGPT } from '@/hooks/use-local-chatgpt';
-import { CHATGPT_USAGE_URL } from '@/lib/local-chatgpt-types';
 import { AI_PROVIDERS, type AiCredential } from '@/lib/ai-providers';
 import { getApiUrl } from '@/lib/api-url';
 import { generateMasterMarkdown, getUnitSources } from '@/lib/curriculum-engine';
@@ -201,6 +200,7 @@ export function AppWorkspace() {
           'Content-Type': 'application/json',
           ...(aiCredential ? { Authorization: `${AI_PROVIDERS[aiCredential.provider].scheme} ${aiCredential.apiKey}` } : {}),
           ...(chatgptModel ? { 'X-Skill-Atlas-ChatGPT': chatgptModel } : {}),
+          ...(chatgptModel && chatgpt.reasoningEffort ? { 'X-Skill-Atlas-ChatGPT-Effort': chatgpt.reasoningEffort } : {}),
         },
         body: JSON.stringify({ topic: cleaned }),
       });
@@ -491,13 +491,6 @@ export function AppWorkspace() {
           </button>
         </nav>
       </header>
-
-      {chatgptModel && (
-        <p className="mx-auto mt-3 flex w-full max-w-[1360px] flex-wrap gap-x-2 px-4 text-sm text-slate-600 sm:px-6 lg:px-8">
-          Usando tu plan de ChatGPT
-          <a href={CHATGPT_USAGE_URL} target="_blank" rel="noreferrer" className="font-medium text-indigo-700 underline">Gestionar uso</a>
-        </p>
-      )}
 
       {/* Main Content */}
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 sm:pt-12 sm:pb-10 space-y-6">

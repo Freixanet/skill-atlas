@@ -233,7 +233,13 @@ export async function generateForRequest(
   const content = openAiParts(parts);
   let result;
   try {
-    result = await generateWithLocalChatGPT(model, instructions, content, request.signal);
+    result = await generateWithLocalChatGPT(
+      model,
+      request.headers.get('x-skill-atlas-chatgpt-effort'),
+      instructions,
+      content,
+      request.signal,
+    );
   } catch (error) {
     throw new AiRequestError(502, localChatGPTError(error));
   }

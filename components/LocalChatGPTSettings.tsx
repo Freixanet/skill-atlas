@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { CHATGPT_USAGE_URL } from '@/lib/local-chatgpt-types';
+import { CHATGPT_EFFORT_LABELS, CHATGPT_USAGE_URL } from '@/lib/local-chatgpt-types';
 import type { LocalChatGPTControl } from '@/hooks/use-local-chatgpt';
 
 interface Props {
@@ -14,7 +14,7 @@ export function LocalChatGPTSettings({ chatgpt }: Props) {
     try { return window.localStorage.getItem('skill-atlas-chatgpt-plan-seen') !== '1'; }
     catch { return false; }
   });
-  const { state, model, busy, actionError, setSelectedModel, changeSession } = chatgpt;
+  const { state, model, busy, actionError, setSelectedModel, reasoningEfforts, reasoningEffort, setReasoningEffort, changeSession } = chatgpt;
   if (!state) return null;
 
   const connected = state.status === 'connected' && state.sharing;
@@ -51,6 +51,20 @@ export function LocalChatGPTSettings({ chatgpt }: Props) {
                 className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm focus:border-indigo-500 focus:outline-none"
               >
                 {state.models.map(({ slug, displayName }) => <option value={slug} key={slug}>{displayName}</option>)}
+              </select>
+            </div>
+          )}
+          {reasoningEfforts.length > 0 && (
+            <div className="text-sm font-medium">
+              <label htmlFor={`${id}-reasoning`} className="block">Nivel de razonamiento</label>
+              <select
+                id={`${id}-reasoning`}
+                value={reasoningEffort ?? ''}
+                onChange={(event) => setReasoningEffort(event.currentTarget.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="">Predeterminado del modelo</option>
+                {reasoningEfforts.map((effort) => <option value={effort} key={effort}>{CHATGPT_EFFORT_LABELS[effort]}</option>)}
               </select>
             </div>
           )}

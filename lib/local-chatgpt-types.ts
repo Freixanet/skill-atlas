@@ -1,6 +1,19 @@
+export const CHATGPT_EFFORT_LABELS = {
+  none: 'Desactivado',
+  minimal: 'Mínimo',
+  low: 'Bajo',
+  medium: 'Medio',
+  high: 'Alto',
+  xhigh: 'Muy alto',
+  max: 'Máximo',
+} as const;
+
+export type ChatGPTEffort = keyof typeof CHATGPT_EFFORT_LABELS;
+
 export interface LocalChatGPTModel {
   slug: string;
   displayName: string;
+  reasoningEfforts?: ChatGPTEffort[];
 }
 
 export interface LocalChatGPTState {
