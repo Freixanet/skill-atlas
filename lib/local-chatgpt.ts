@@ -145,6 +145,7 @@ export function localChatGPTError(error: unknown): string {
     case 'credential_storage_unavailable':
     case 'credential_storage_invalid': return 'Desbloquea el Llavero de macOS y vuelve a intentarlo.';
     case 'model_not_available': return 'Elige un modelo disponible en tu cuenta de ChatGPT.';
+    case 'web_sources_missing': return 'ChatGPT no devolvió fuentes web. Prueba otro tema o elige otro modelo en el avatar.';
   }
   if (status === 429) return 'Alcanzaste un límite de ChatGPT. Revisa el uso de tu plan.';
   return 'No se pudo completar la conexión o la solicitud a ChatGPT. Inténtalo de nuevo.';

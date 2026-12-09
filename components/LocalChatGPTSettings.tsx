@@ -44,9 +44,10 @@ export function LocalChatGPTSettings({ chatgpt, active, onChoose }: Props) {
             </div>
           )}
           {model && (
-            <label className="block text-sm font-medium">
-              Modelo
+            <div className="text-sm font-medium">
+              <label htmlFor={`${id}-model`} className="block">Modelo</label>
               <select
+                id={`${id}-model`}
                 value={model}
                 onChange={(event) => {
                   setSelectedModel(event.currentTarget.value);
@@ -56,7 +57,7 @@ export function LocalChatGPTSettings({ chatgpt, active, onChoose }: Props) {
               >
                 {state.models.map(({ slug, displayName }) => <option value={slug} key={slug}>{displayName}</option>)}
               </select>
-            </label>
+            </div>
           )}
           {model && !active && (
             <button type="button" onClick={onChoose} className="text-sm font-semibold text-indigo-700">Usar plan de ChatGPT</button>
