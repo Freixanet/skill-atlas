@@ -1,5 +1,6 @@
 import { AI_PROVIDERS, isAiApiKey, isAiProvider, type AiCredential, type AiProvider } from './ai-providers';
 import { extractCitations, formatGeminiError, generateVerifiedMapContent, getGeminiClient, ORCHESTRATOR_MODEL } from './gemini';
+import { generateWithLocalChatGPT, isLocalChatGPTRequest, localChatGPTError } from './local-chatgpt';
 import type { GroundingCitation } from './types';
 
 type PdfPart = { inlineData: { mimeType: string; data: string } };
@@ -79,6 +80,12 @@ function requirePdf(part: PdfPart): string {
   return part.inlineData.data;
 }
 
+function openAiParts(parts: GroundedPart[]) {
+  return parts.map((part, index) => 'text' in part
+    ? { type: 'input_text' as const, text: part.text }
+    : { type: 'input_file' as const, filename: `fuente-${index + 1}.pdf`, file_data: `data:application/pdf;base64,${requirePdf(part)}` });
+}
+
 async function postJson<T>(
   provider: AiProvider,
   url: string,
@@ -123,9 +130,7 @@ function verifiedResult(provider: AiProvider, text: string, sources: WebSource[]
 }
 
 async function generateWithOpenAi(apiKey: string, parts: GroundedPart[], instructions: string): Promise<GroundedResult> {
-  const content = parts.map((part, index) => 'text' in part
-    ? { type: 'input_text', text: part.text }
-    : { type: 'input_file', filename: `fuente-${index + 1}.pdf`, file_data: `data:application/pdf;base64,${requirePdf(part)}` });
+  const content = openAiParts(parts);
   const response = await postJson<OpenAiResponse>('openai', 'https://api.openai.com/v1/responses', {
     Authorization: `Bearer ${apiKey}`,
   }, {
@@ -213,6 +218,26 @@ export async function generateGroundedContent(
     const { status, message } = formatGeminiError(error);
     throw new AiRequestError(status, message);
   }
+}
+
+export async function generateForRequest(
+  request: Request,
+  input: string | GroundedPart[],
+  instructions: string,
+): Promise<GroundedResult> {
+  const model = request.headers.get('x-skill-atlas-chatgpt');
+  if (!model) return generateGroundedContent(request.headers.get('authorization'), input, instructions);
+  if (!isLocalChatGPTRequest(request)) throw new AiRequestError(403, 'Conecta ChatGPT desde la versión local de Skill Atlas.');
+
+  const parts = typeof input === 'string' ? [{ text: input }] : input;
+  const content = openAiParts(parts);
+  let result;
+  try {
+    result = await generateWithLocalChatGPT(model, instructions, content, request.signal);
+  } catch (error) {
+    throw new AiRequestError(502, localChatGPTError(error));
+  }
+  return verifiedResult('openai', result.text, result.sources ?? []);
 }
 
 export function formatAiError(error: unknown): { status: number; message: string } {

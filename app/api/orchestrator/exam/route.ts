@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractJsonObject, SKILL_SYSTEM_CONSTITUTION } from '@/lib/gemini';
-import { formatAiError, generateGroundedContent, type GroundedPart } from '@/lib/grounded-ai';
+import { formatAiError, generateForRequest, type GroundedPart } from '@/lib/grounded-ai';
 import { getUnitSources } from '@/lib/curriculum-engine';
 import type { Curriculum, ExamTurnStructured } from '@/lib/types';
 
@@ -156,7 +156,7 @@ Devuelve ÚNICAMENTE un bloque JSON válido (\`\`\`json ... \`\`\`):
     }
     parts.push({ text: promptText });
 
-    const { text, citations } = await generateGroundedContent(req.headers.get('authorization'), parts, SKILL_SYSTEM_CONSTITUTION);
+    const { text, citations } = await generateForRequest(req, parts, SKILL_SYSTEM_CONSTITUTION);
     const parsed = extractJsonObject<RawAiExamResponse>(text);
 
     const turn: ExamTurnStructured = {

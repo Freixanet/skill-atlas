@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractJsonObject, SKILL_SYSTEM_CONSTITUTION } from '@/lib/gemini';
-import { formatAiError, generateGroundedContent, type GroundedPart } from '@/lib/grounded-ai';
+import { formatAiError, generateForRequest, type GroundedPart } from '@/lib/grounded-ai';
 import { PLANE_LABELS, getUnitSources } from '@/lib/curriculum-engine';
 import type {
   AtomicBlock,
@@ -173,7 +173,7 @@ REGLAS DE AVANCE:
     }
     parts.push({ text: promptText });
 
-    const { text, citations } = await generateGroundedContent(req.headers.get('authorization'), parts, SKILL_SYSTEM_CONSTITUTION);
+    const { text, citations } = await generateForRequest(req, parts, SKILL_SYSTEM_CONSTITUTION);
     const parsed = extractJsonObject<RawAiStudyResponse>(text);
 
     const nextUnitId = parsed.nextUnitId || activeUnit.id;

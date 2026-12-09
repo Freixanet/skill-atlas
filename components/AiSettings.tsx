@@ -2,14 +2,17 @@
 
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { UserRound } from 'lucide-react';
+import { LocalChatGPTSettings } from './LocalChatGPTSettings';
+import type { LocalChatGPTControl } from '@/hooks/use-local-chatgpt';
 import { AI_API_KEY_MAX_LENGTH, AI_PROVIDERS, isAiApiKey, isAiProvider, type AiCredential, type AiProvider } from '@/lib/ai-providers';
 
 interface AiSettingsProps {
   activeProvider: AiProvider | null;
   onChange: (credential: AiCredential | null) => void;
+  chatgpt: LocalChatGPTControl;
 }
 
-export function AiSettings({ activeProvider, onChange }: AiSettingsProps) {
+export function AiSettings({ activeProvider, onChange, chatgpt }: AiSettingsProps) {
   const id = useId();
   const [provider, setProvider] = useState<AiProvider>('gemini');
   const trigger = useRef<HTMLButtonElement>(null);
@@ -67,6 +70,9 @@ export function AiSettings({ activeProvider, onChange }: AiSettingsProps) {
         className="m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/35 sm:p-6"
       >
         <h2 id={`${id}-title`} className="text-lg font-semibold">Proveedor de IA</h2>
+        <div className={chatgpt.state ? 'mt-3' : ''}>
+          <LocalChatGPTSettings chatgpt={chatgpt} active={!activeProvider && Boolean(chatgpt.model)} onChoose={() => onChange(null)} />
+        </div>
         <p id={`${id}-help`} className="mt-1 text-sm leading-6 text-slate-600">
           Usa una clave de la consola del proveedor elegido. Se borra al recargar la página.
         </p>

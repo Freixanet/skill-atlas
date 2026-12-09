@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractJsonObject, MAP_GENERATOR_SYSTEM_INSTRUCTION } from '@/lib/gemini';
-import { formatAiError, generateGroundedContent } from '@/lib/grounded-ai';
+import { formatAiError, generateForRequest } from '@/lib/grounded-ai';
 import { auditZeroOrphans, detectInputLane } from '@/lib/curriculum-engine';
 import { isAllowedCoverUrl, lookupBookCoverUrl } from '@/lib/book-covers';
 import type { AtomicBlock, Curriculum, CurriculumUnit, LaneType, PrimarySource } from '@/lib/types';
@@ -106,8 +106,8 @@ REGLAS CRÍTICAS DEL JSON:
 - CERO bloques huérfanos: cada "sourceIds" en "blocks" debe corresponder a un "id" existente en "sources".
 - Máximo 2-4 fuentes PDF_CERRADO por unidad; todo estándar abierto, paper público o ley va como AUTO_IA.`;
 
-    const { text, citations } = await generateGroundedContent(
-      req.headers.get('authorization'),
+    const { text, citations } = await generateForRequest(
+      req,
       prompt,
       MAP_GENERATOR_SYSTEM_INSTRUCTION
     );

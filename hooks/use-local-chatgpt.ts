@@ -1,0 +1,66 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import type { LocalChatGPTState } from '@/lib/local-chatgpt-types';
+
+type Action = 'connect' | 'reconnect' | 'switch' | 'cancel' | 'disconnect';
+
+export function useLocalChatGPT() {
+  const [state, setState] = useState<LocalChatGPTState | null>(null);
+  const [selectedModel, setSelectedModel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string>();
+
+  const refresh = useCallback(async () => {
+    try {
+      const response = await fetch('/api/local-chatgpt', { cache: 'no-store' });
+      if (response.ok) setState(await response.json());
+    } catch {
+      // The local service can be unavailable briefly while the app starts.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (window.location.hostname !== '127.0.0.1') return;
+    void refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (state?.status !== 'connecting') return;
+    const timer = window.setInterval(refresh, 1200);
+    return () => window.clearInterval(timer);
+  }, [refresh, state?.status]);
+
+  async function changeSession(action: Action) {
+    setBusy(true);
+    setActionError(undefined);
+    try {
+      const response = await fetch('/api/local-chatgpt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setState(result);
+      return true;
+    } catch {
+      setActionError('No se pudo completar la acción. Revisa la pestaña de ChatGPT e inténtalo de nuevo.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const models = state?.models ?? [];
+  const model = state?.status === 'connected' && state.sharing
+    ? models.find(({ slug }) => slug === selectedModel)?.slug ??
+      models.find(({ slug }) => slug === 'gpt-6.2-sol')?.slug ?? models[0]?.slug
+    : undefined;
+
+  return { state, model, setSelectedModel, busy, actionError, changeSession };
+}
+
+export type LocalChatGPTControl = ReturnType<typeof useLocalChatGPT>;
