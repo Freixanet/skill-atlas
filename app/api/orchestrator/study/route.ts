@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  getGeminiClient,
-  extractCitations,
-  extractJsonObject,
-  formatGeminiError,
-  ORCHESTRATOR_MODEL,
-  SKILL_SYSTEM_CONSTITUTION,
-} from '@/lib/gemini';
+import { extractJsonObject, SKILL_SYSTEM_CONSTITUTION } from '@/lib/gemini';
+import { formatAiError, generateGroundedContent, type GroundedPart } from '@/lib/grounded-ai';
 import { PLANE_LABELS, getUnitSources } from '@/lib/curriculum-engine';
 import type {
   AtomicBlock,
@@ -164,7 +158,7 @@ REGLAS DE AVANCE:
 - Si escribió "tecnico", eleva el rigor formal/matemático con terminología primaria en inglés.
 - Si escribió "ejemplo", entrega un nuevo caso concreto aplicado a su Proyecto Real Transversal.`;
 
-    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
+    const parts: GroundedPart[] = [];
 
     // Attach up to 2 literal PDFs (bounded payload) for verbatim reading
     for (const pdf of attachedPdfs.slice(0, 2)) {
@@ -179,18 +173,8 @@ REGLAS DE AVANCE:
     }
     parts.push({ text: promptText });
 
-    const ai = getGeminiClient(req.headers.get('authorization'));
-    const response = await ai.models.generateContent({
-      model: ORCHESTRATOR_MODEL,
-      contents: { parts },
-      config: {
-        systemInstruction: SKILL_SYSTEM_CONSTITUTION,
-        tools: [{ googleSearch: {} }],
-      },
-    });
-
-    const parsed = extractJsonObject<RawAiStudyResponse>(response.text ?? '');
-    const citations = extractCitations(response);
+    const { text, citations } = await generateGroundedContent(req.headers.get('authorization'), parts, SKILL_SYSTEM_CONSTITUTION);
+    const parsed = extractJsonObject<RawAiStudyResponse>(text);
 
     const nextUnitId = parsed.nextUnitId || activeUnit.id;
     const targetUnit = curriculum.units.find((u) => u.id === nextUnitId) ?? activeUnit;
@@ -282,7 +266,7 @@ REGLAS DE AVANCE:
       },
     });
   } catch (error) {
-    const formatted = formatGeminiError(error);
+    const formatted = formatAiError(error);
     return NextResponse.json({ error: formatted.message }, { status: formatted.status });
   }
 }

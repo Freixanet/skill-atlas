@@ -19,7 +19,8 @@ import { AllSourcesModal } from './AllSourcesModal';
 import { StudyModeModal } from './StudyModeModal';
 import { ExploreModal } from './ExploreModal';
 import { BookCover } from './BookCover';
-import { GeminiSettings } from './GeminiSettings';
+import { AiSettings } from './AiSettings';
+import { AI_PROVIDERS, type AiCredential } from '@/lib/ai-providers';
 import { getApiUrl } from '@/lib/api-url';
 import { generateMasterMarkdown, getUnitSources } from '@/lib/curriculum-engine';
 import { displayFont, monoFont } from '@/lib/fonts';
@@ -57,7 +58,7 @@ export function AppWorkspace() {
   const [topicInput, setTopicInput] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [geminiApiKey, setGeminiApiKey] = useState<string | null>(null);
+  const [aiCredential, setAiCredential] = useState<AiCredential | null>(null);
   const [copiedMap, setCopiedMap] = useState(false);
   const [showAllSources, setShowAllSources] = useState(false);
   const [showStudyMode, setShowStudyMode] = useState(false);
@@ -194,7 +195,7 @@ export function AppWorkspace() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(geminiApiKey ? { Authorization: `Gemini ${geminiApiKey}` } : {}),
+          ...(aiCredential ? { Authorization: `${AI_PROVIDERS[aiCredential.provider].scheme} ${aiCredential.apiKey}` } : {}),
         },
         body: JSON.stringify({ topic: cleaned }),
       });
@@ -388,7 +389,7 @@ export function AppWorkspace() {
             </button>
           </form>
 
-          {/* Right: Copy, save and Gemini settings */}
+          {/* Right: Copy, save and provider settings */}
           <div className="order-2 lg:order-3 flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
@@ -427,10 +428,10 @@ export function AppWorkspace() {
                 <span className="hidden sm:inline">{authLoading ? '...' : 'Guardar'}</span>
               </button>
             )}
-            <GeminiSettings
-              hasKey={geminiApiKey !== null}
-              onChange={(apiKey) => {
-                setGeminiApiKey(apiKey);
+            <AiSettings
+              activeProvider={aiCredential?.provider ?? null}
+              onChange={(credential) => {
+                setAiCredential(credential);
                 setCreateError(null);
               }}
             />
@@ -562,6 +563,24 @@ export function AppWorkspace() {
                 Estimado: <span className="text-slate-700 font-medium">{displayDuration}</span>
               </span>
             </p>
+            {Boolean(activeCurriculum.verificationCitations?.length) && (
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-slate-600">
+                Fuentes de verificación
+                {activeCurriculum.verificationCitations?.map(({ uri, title }, index) => (
+                  <a
+                    key={uri}
+                    href={uri}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={title}
+                    aria-label={`Fuente ${index + 1}: ${title}`}
+                    className="rounded px-0.5 font-medium text-indigo-700 underline underline-offset-2"
+                  >
+                    [{index + 1}]
+                  </a>
+                ))}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">

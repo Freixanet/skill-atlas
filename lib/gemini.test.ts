@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   extractJsonObject,
   formatGeminiError,
-  getGeminiClient,
   isQuotaOrRateLimitError,
   ORCHESTRATOR_MODEL,
 } from './gemini';
@@ -30,17 +29,6 @@ test('formatGeminiError maps raw JSON quota errors to plain Spanish guidance wit
   assert.match(formatted.message, /cuota/i);
   assert.match(formatted.message, /avatar/);
   assert.equal(formatted.message.includes('RESOURCE_EXHAUSTED'), false);
-});
-
-test('malformed personal keys are rejected without reflecting credentials', () => {
-  const header = 'Gemini synthetic private value';
-  assert.throws(() => getGeminiClient(header), (error) => {
-    const formatted = formatGeminiError(error);
-    assert.equal(formatted.status, 400);
-    assert.match(formatted.message, /avatar/);
-    assert.doesNotMatch(formatted.message, /synthetic private value/);
-    return true;
-  });
 });
 
 test('an upstream API key rejection only returns public guidance', () => {

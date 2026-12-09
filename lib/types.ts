@@ -147,6 +147,7 @@ export interface Curriculum {
   units: CurriculumUnit[];
   debts: ConceptualDebt[];
   loadedPdfIds: string[];
+  verificationCitations?: GroundingCitation[];
   createdAtIso: string;
   updatedAtIso: string;
   isDemo?: boolean;

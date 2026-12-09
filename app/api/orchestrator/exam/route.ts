@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  getGeminiClient,
-  extractCitations,
-  extractJsonObject,
-  formatGeminiError,
-  ORCHESTRATOR_MODEL,
-  SKILL_SYSTEM_CONSTITUTION,
-} from '@/lib/gemini';
+import { extractJsonObject, SKILL_SYSTEM_CONSTITUTION } from '@/lib/gemini';
+import { formatAiError, generateGroundedContent, type GroundedPart } from '@/lib/grounded-ai';
 import { getUnitSources } from '@/lib/curriculum-engine';
 import type { Curriculum, ExamTurnStructured } from '@/lib/types';
 
@@ -149,7 +143,7 @@ Devuelve ÚNICAMENTE un bloque JSON válido (\`\`\`json ... \`\`\`):
   }
 }`;
 
-    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
+    const parts: GroundedPart[] = [];
     for (const pdf of attachedPdfs.slice(0, 2)) {
       if (pdf.base64Data && pdf.base64Data.length < 12_000_000) {
         parts.push({
@@ -162,18 +156,8 @@ Devuelve ÚNICAMENTE un bloque JSON válido (\`\`\`json ... \`\`\`):
     }
     parts.push({ text: promptText });
 
-    const ai = getGeminiClient(req.headers.get('authorization'));
-    const response = await ai.models.generateContent({
-      model: ORCHESTRATOR_MODEL,
-      contents: { parts },
-      config: {
-        systemInstruction: SKILL_SYSTEM_CONSTITUTION,
-        tools: [{ googleSearch: {} }],
-      },
-    });
-
-    const parsed = extractJsonObject<RawAiExamResponse>(response.text ?? '');
-    const citations = extractCitations(response);
+    const { text, citations } = await generateGroundedContent(req.headers.get('authorization'), parts, SKILL_SYSTEM_CONSTITUTION);
+    const parsed = extractJsonObject<RawAiExamResponse>(text);
 
     const turn: ExamTurnStructured = {
       id: `exam_${Date.now().toString(36)}`,
@@ -191,7 +175,7 @@ Devuelve ÚNICAMENTE un bloque JSON válido (\`\`\`json ... \`\`\`):
 
     return NextResponse.json({ turn });
   } catch (error) {
-    const formatted = formatGeminiError(error);
+    const formatted = formatAiError(error);
     return NextResponse.json({ error: formatted.message }, { status: formatted.status });
   }
 }

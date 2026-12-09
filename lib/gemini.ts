@@ -1,5 +1,4 @@
 import { GoogleGenAI, ThinkingLevel, type GenerateContentResponse } from '@google/genai';
-import { isGeminiApiKey } from './gemini-key';
 import type { GroundingCitation } from './types';
 
 /**
@@ -8,21 +7,7 @@ import type { GroundingCitation } from './types';
  */
 export const ORCHESTRATOR_MODEL = 'gemini-4-hydrogen';
 
-class GeminiKeyError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
-
-export function getGeminiClient(authorization: string | null): GoogleGenAI {
-  const credential = /^Gemini(?:\s+(.*))?$/i.exec(authorization ?? '');
-  const apiKey = credential ? credential[1] ?? '' : process.env.GEMINI_API_KEY;
-  if (credential && !isGeminiApiKey(apiKey ?? '')) {
-    throw new GeminiKeyError(400, 'Revisa el formato de la clave de Gemini en el avatar.');
-  }
-  if (!apiKey) {
-    throw new GeminiKeyError(401, 'Abre el avatar y configura tu clave de Gemini para crear un mapa.');
-  }
+export function getGeminiClient(apiKey: string): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -77,8 +62,6 @@ export function isTransientRetryableError(err: unknown): boolean {
 }
 
 export function formatGeminiError(err: unknown): { status: number; message: string } {
-  if (err instanceof GeminiKeyError) return { status: err.status, message: err.message };
-
   const raw = extractErrorMessage(err);
   const lower = raw.toLowerCase();
 

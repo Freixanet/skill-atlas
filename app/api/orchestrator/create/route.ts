@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  extractCitations,
-  extractJsonObject,
-  formatGeminiError,
-  generateVerifiedMapContent,
-  getGeminiClient,
-  MAP_GENERATOR_SYSTEM_INSTRUCTION,
-} from '@/lib/gemini';
+import { extractJsonObject, MAP_GENERATOR_SYSTEM_INSTRUCTION } from '@/lib/gemini';
+import { formatAiError, generateGroundedContent } from '@/lib/grounded-ai';
 import { auditZeroOrphans, detectInputLane } from '@/lib/curriculum-engine';
 import { isAllowedCoverUrl, lookupBookCoverUrl } from '@/lib/book-covers';
 import type { AtomicBlock, Curriculum, CurriculumUnit, LaneType, PrimarySource } from '@/lib/types';
@@ -45,7 +39,6 @@ export async function POST(req: NextRequest) {
     }
 
     const detected = detectInputLane(topic, body.explicitLane);
-    const ai = getGeminiClient(req.headers.get('authorization'));
 
     const laneGuidance =
       detected.lane === 'A'
@@ -113,15 +106,13 @@ REGLAS CRÍTICAS DEL JSON:
 - CERO bloques huérfanos: cada "sourceIds" en "blocks" debe corresponder a un "id" existente en "sources".
 - Máximo 2-4 fuentes PDF_CERRADO por unidad; todo estándar abierto, paper público o ley va como AUTO_IA.`;
 
-    const response = await generateVerifiedMapContent(
-      ai,
+    const { text, citations } = await generateGroundedContent(
+      req.headers.get('authorization'),
       prompt,
       MAP_GENERATOR_SYSTEM_INSTRUCTION
     );
 
-    const text = response.text ?? '';
     const parsed = extractJsonObject<RawAiCurriculum>(text);
-    const citations = extractCitations(response);
 
     // Defensive normalization & zero-orphan repair + real book cover enrichment
     const rawSources: PrimarySource[] = (parsed.sources ?? []).map((s, idx) => ({
@@ -216,6 +207,7 @@ REGLAS CRÍTICAS DEL JSON:
       units,
       debts: [],
       loadedPdfIds: [],
+      verificationCitations: citations,
       createdAtIso: now,
       updatedAtIso: now,
     };
@@ -226,7 +218,7 @@ REGLAS CRÍTICAS DEL JSON:
       orphanCheck,
     });
   } catch (error) {
-    const formatted = formatGeminiError(error);
+    const formatted = formatAiError(error);
     return NextResponse.json({ error: formatted.message }, { status: formatted.status });
   }
 }
