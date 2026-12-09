@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { getApiUrl } from '@/lib/api-url';
 import { isAllowedCoverUrl } from '@/lib/book-covers';
 import { displayFont } from '@/lib/fonts';
 import type { PrimarySource } from '@/lib/types';
@@ -70,7 +71,10 @@ export function BookCover({ source, size = 'sm' }: BookCoverProps) {
       author: source.authorYear,
     });
 
-    fetch(`/api/books/cover?${params.toString()}`)
+    const url = getApiUrl(`/api/books/cover?${params.toString()}`);
+    if (!url) return;
+
+    fetch(url)
       .then((res) => (res.ok ? res.json() : { coverUrl: null }))
       .then((data: { coverUrl?: string | null }) => {
         if (cancelled) return;

@@ -19,6 +19,7 @@ import { AllSourcesModal } from './AllSourcesModal';
 import { StudyModeModal } from './StudyModeModal';
 import { ExploreModal } from './ExploreModal';
 import { BookCover } from './BookCover';
+import { getApiUrl } from '@/lib/api-url';
 import { generateMasterMarkdown, getUnitSources } from '@/lib/curriculum-engine';
 import { displayFont, monoFont } from '@/lib/fonts';
 import {
@@ -184,7 +185,10 @@ export function AppWorkspace() {
     setIsCreating(true);
     setCreateError(null);
     try {
-      const res = await fetch('/api/orchestrator/create', {
+      const url = getApiUrl('/api/orchestrator/create');
+      if (!url) throw new Error('La generación de mapas todavía no está disponible en este despliegue.');
+
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topic: cleaned }),
