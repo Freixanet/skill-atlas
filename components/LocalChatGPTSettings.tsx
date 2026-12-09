@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { CHATGPT_EFFORT_LABELS, CHATGPT_USAGE_URL } from '@/lib/local-chatgpt-types';
 import type { LocalChatGPTControl } from '@/hooks/use-local-chatgpt';
 
@@ -10,10 +10,6 @@ interface Props {
 
 export function LocalChatGPTSettings({ chatgpt }: Props) {
   const id = useId();
-  const [showWelcome, setShowWelcome] = useState(() => {
-    try { return window.localStorage.getItem('skill-atlas-chatgpt-plan-seen') !== '1'; }
-    catch { return false; }
-  });
   const { state, model, busy, actionError, setSelectedModel, reasoningEfforts, reasoningEffort, setReasoningEffort, changeSession } = chatgpt;
   if (!state) return null;
 
@@ -21,26 +17,9 @@ export function LocalChatGPTSettings({ chatgpt }: Props) {
   const connecting = state.status === 'connecting';
   const error = actionError || state.error;
   return (
-    <section aria-labelledby={id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-      <h3 id={id} className="text-sm font-semibold text-slate-900">Cuenta de ChatGPT</h3>
+    <section aria-label="Plan y modelo de ChatGPT">
       {connected ? (
-        <div className="mt-2 space-y-3">
-          <p className="break-all text-sm text-slate-700">{state.account ?? 'Cuenta conectada'}</p>
-          {showWelcome && (
-            <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm text-slate-800">
-              <p>Tus solicitudes elegibles usan tu plan de ChatGPT.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  try { localStorage.setItem('skill-atlas-chatgpt-plan-seen', '1'); } catch { /* Optional display preference. */ }
-                  setShowWelcome(false);
-                }}
-                className="mt-2 font-semibold text-indigo-700"
-              >
-                Entendido
-              </button>
-            </div>
-          )}
+        <div className="space-y-3">
           {model && (
             <div className="text-sm font-medium">
               <label htmlFor={`${id}-model`} className="block">Modelo</label>
@@ -68,11 +47,15 @@ export function LocalChatGPTSettings({ chatgpt }: Props) {
               </select>
             </div>
           )}
-          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-            <a href={CHATGPT_USAGE_URL} target="_blank" rel="noreferrer" className="text-indigo-700 underline">Gestionar uso</a>
-            <button type="button" disabled={busy} onClick={() => void changeSession('switch')} className="text-slate-700 underline">Cambiar cuenta</button>
-            <button type="button" disabled={busy} onClick={() => void changeSession('disconnect')} className="text-slate-700 underline">Desconectar</button>
-          </div>
+          <details className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-medium text-slate-700">Cuenta y uso</summary>
+            <p className="mt-2 break-all text-slate-700">{state.account ?? 'Cuenta conectada'}</p>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+              <a href={CHATGPT_USAGE_URL} target="_blank" rel="noreferrer" className="text-indigo-700 underline">Gestionar uso</a>
+              <button type="button" disabled={busy} onClick={() => void changeSession('switch')} className="cursor-pointer text-slate-700 underline">Cambiar cuenta</button>
+              <button type="button" disabled={busy} onClick={() => void changeSession('disconnect')} className="cursor-pointer text-slate-700 underline">Desconectar</button>
+            </div>
+          </details>
         </div>
       ) : (
         <>

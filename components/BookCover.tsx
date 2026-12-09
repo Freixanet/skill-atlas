@@ -9,7 +9,6 @@ import type { PrimarySource } from '@/lib/types';
 
 interface BookCoverProps {
   source: PrimarySource;
-  size?: 'sm' | 'md' | 'card';
 }
 
 // Client-side session cache so cover lookups never repeat when navigating steps or modals
@@ -35,7 +34,7 @@ function shortAuthor(authorYear: string): string {
   return authorYear.replace(/\([^)]*\)/g, '').split(/[,&]/)[0]?.trim() || 'Fuente';
 }
 
-export function BookCover({ source, size = 'sm' }: BookCoverProps) {
+export function BookCover({ source }: BookCoverProps) {
   const initialValidUrl = isAllowedCoverUrl(source.coverUrl) ? source.coverUrl : null;
   const cacheKey = `${source.title}|${source.authorYear}`;
 
@@ -93,12 +92,7 @@ export function BookCover({ source, size = 'sm' }: BookCoverProps) {
     };
   }, [cacheKey, initialValidUrl, source.authorYear, source.kind, source.title]);
 
-  const dimensions =
-    size === 'card'
-      ? 'w-[50px] h-[72px]'
-      : size === 'md'
-        ? 'w-[52px] h-[76px]'
-        : 'w-[46px] h-[68px]';
+  const dimensions = 'w-[46px] h-[68px]';
   const showPhoto = Boolean(effectiveUrl && failedUrl !== effectiveUrl);
 
   if (showPhoto && effectiveUrl) {
@@ -110,7 +104,7 @@ export function BookCover({ source, size = 'sm' }: BookCoverProps) {
           src={effectiveUrl}
           alt={`Portada de ${source.title}`}
           fill
-          sizes={size === 'md' ? '64px' : '56px'}
+          sizes="46px"
           referrerPolicy="no-referrer"
           className="object-cover"
           onError={() => setFailedUrl(effectiveUrl)}

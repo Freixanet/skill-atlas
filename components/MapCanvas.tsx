@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useId, useMemo } from 'react';
-import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { computeDagLayout } from '@/lib/curriculum-engine';
 import { useMapViewport } from '@/hooks/use-map-viewport';
 import { displayFont, monoFont } from '@/lib/fonts';
@@ -14,7 +14,7 @@ interface MapCanvasProps {
 }
 
 const NODE_W = 264;
-const NODE_H = 152;
+const NODE_H = 126;
 const COL_GAP = 48;
 const ROW_GAP = 24;
 const PAD_X = 24;
@@ -186,14 +186,12 @@ export function MapCanvas({
               })}
             </svg>
 
-            {/* Clean Step Cards: 01. Title -> Counts -> Brief Description */}
             {dag.nodes.map((node) => {
               const pos = nodePositions.get(node.unit.id);
               if (!pos) return null;
               const isSelected = selectedUnitId === node.unit.id;
               const stepNum = unitOrderMap.get(node.unit.id) ?? 1;
               const paddedNum = String(stepNum).padStart(2, '0');
-              const totalSources = node.closedPdfCount + node.autoAiCount;
               const briefDesc = getBriefCardDescription(node.unit);
 
               return (
@@ -226,16 +224,6 @@ export function MapCanvas({
                     {paddedNum}. {node.unit.title}
                   </h3>
 
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                    <span className="tabular-nums">
-                      {node.totalBlockCount} {node.totalBlockCount === 1 ? 'tema' : 'temas'}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">
-                      {totalSources} {totalSources === 1 ? 'fuente' : 'fuentes'}
-                    </span>
-                  </div>
-
                   <p className="text-sm text-slate-600 leading-snug line-clamp-2">
                     {briefDesc}
                   </p>
@@ -263,11 +251,15 @@ export function MapCanvas({
         >
           <ZoomOut className="w-3.5 h-3.5" />
         </button>
-        <span
-          className={`${monoFont.className} text-xs text-slate-500 tabular-nums px-1.5 select-none`}
+        <button
+          type="button"
+          onClick={viewport.reset}
+          aria-label="Restablecer zoom al 100%"
+          title="Restablecer zoom al 100%"
+          className={`${monoFont.className} cursor-pointer rounded-lg px-1.5 py-1 text-xs tabular-nums text-slate-600 hover:bg-slate-100`}
         >
           {Math.round(zoom * 100)}%
-        </span>
+        </button>
         <span className="w-px h-4 bg-slate-200 mx-0.5" aria-hidden="true" />
         <button
           type="button"
@@ -277,15 +269,6 @@ export function MapCanvas({
           className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
         >
           <Maximize2 className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={viewport.reset}
-          aria-label="Restablecer zoom al 100%"
-          title="100%"
-          className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
         </button>
       </div>
 

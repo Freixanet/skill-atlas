@@ -1,203 +1,84 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { X, Copy, Check, ExternalLink, BookMarked, Globe } from 'lucide-react';
-import { BookCover } from './BookCover';
+import type { Ref } from 'react';
+import { Copy, X } from 'lucide-react';
+import { SourceList } from './SourceList';
+import { useCopyText } from '@/hooks/use-copy-text';
 import { formatApaBibliography } from '@/lib/curriculum-engine';
 import { displayFont } from '@/lib/fonts';
 import type { Curriculum } from '@/lib/types';
 
 interface AllSourcesModalProps {
+  dialogRef: Ref<HTMLDialogElement>;
   open: boolean;
   curriculum: Curriculum;
   onClose: () => void;
 }
 
-function cleanScopeNote(note: string): string {
-  return note
-    .replace(/\s*\(B\d+(?:,\s*B\d+)*\)/g, '')
-    .replace(/\s+\./g, '.')
-    .trim();
-}
-
-export function AllSourcesModal({ open, curriculum, onClose }: AllSourcesModalProps) {
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
-
-  const closedBooks = useMemo(
-    () => curriculum.sources.filter((s) => s.kind === 'PDF_CERRADO'),
-    [curriculum.sources]
-  );
-
-  const openSources = useMemo(
-    () => curriculum.sources.filter((s) => s.kind === 'AUTO_IA'),
-    [curriculum.sources]
-  );
+export function AllSourcesModal({ dialogRef, open, curriculum, onClose }: AllSourcesModalProps) {
+  const { copy, result } = useCopyText();
   const verificationSources = curriculum.verificationCitations ?? [];
-
-  if (!open) return null;
-
-  function handleCopyAll() {
-    navigator.clipboard.writeText(formatApaBibliography(curriculum)).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
+  const sources = [
+    ...curriculum.sources.filter(({ kind }) => kind === 'PDF_CERRADO'),
+    ...curriculum.sources.filter(({ kind }) => kind === 'AUTO_IA'),
+  ];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-labelledby="all-sources-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-[2px]"
-      onClick={onClose}
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      className="m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl backdrop:bg-slate-900/35"
     >
-      <div
-        className="w-full max-w-2xl max-h-[82vh] bg-white border border-slate-200 rounded-2xl shadow-xl flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 shrink-0">
-          <div>
-            <h2 id="all-sources-title" className={`${displayFont.className} text-xl font-bold text-slate-900 leading-snug`}>
-              Libros y fuentes del mapa
-            </h2>
-            <p className="text-sm text-slate-500 mt-0.5">{curriculum.title}</p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleCopyAll}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-            >
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copied ? 'Lista copiada' : 'Copiar lista'}
+      <div className="p-4 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <h2 id="all-sources-title" className={`${displayFont.className} text-xl font-bold`}>Libros y fuentes del mapa</h2>
+          <form method="dialog">
+            <button type="submit" aria-label="Cerrar biblioteca" className="cursor-pointer rounded-lg p-2 text-slate-600 hover:bg-slate-100">
+              <X aria-hidden="true" className="size-5" />
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Cerrar lista de libros"
-              className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          </form>
         </div>
-
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Closed Books */}
-          <section className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <BookMarked className="w-4 h-4 text-indigo-600" />
-              Libros o documentos a conseguir ({closedBooks.length})
-            </div>
-
-            {closedBooks.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                No necesitas conseguir ningún libro cerrado para este mapa.
-              </p>
+        {open && (
+          <>
+            {sources.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void copy(formatApaBibliography(curriculum))}
+                  className="my-2 inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                >
+                  <Copy aria-hidden="true" className="size-4" /> Copiar bibliografía
+                </button>
+                {result === 'copied' && <p role="status" className="text-sm text-emerald-700">Bibliografía copiada.</p>}
+                {result === 'error' && <p role="alert" className="text-sm text-red-700">No se pudo copiar la bibliografía. Comprueba el permiso del portapapeles.</p>}
+                <SourceList sources={sources} showScope />
+              </>
             ) : (
-              <ul className="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden">
-                {closedBooks.map((s) => (
-                  <li key={s.id} className="p-4 bg-white flex items-center gap-4">
-                    <BookCover source={s} size="md" />
-                    <div className="min-w-0 flex-1 h-[76px] flex flex-col justify-between">
-                      <div className="min-w-0 space-y-0.5">
-                        <p title={s.title} className="text-sm font-semibold text-slate-900 leading-[1.3] truncate">
-                          {s.title}
-                        </p>
-                        <p title={s.authorYear} className="text-[13px] text-slate-500 leading-[1.3] truncate">
-                          {s.authorYear}
-                        </p>
-                      </div>
-                      <p className="text-xs text-slate-600 leading-[1.35] line-clamp-2">
-                        {cleanScopeNote(s.scopeNote)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <p className="mt-3 text-sm text-slate-500">Este mapa no tiene libros ni recursos de estudio.</p>
             )}
-          </section>
-
-          {/* Open Online Sources */}
-          <section className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Globe className="w-4 h-4 text-emerald-600" />
-              Fuentes abiertas disponibles online ({openSources.length})
-            </div>
-
-            {openSources.length === 0 ? (
-              <p className="text-sm text-slate-500">Sin fuentes abiertas adicionales.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden">
-                {openSources.map((s) => (
-                  <li key={s.id} className="p-4 bg-white flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-4 min-w-0 flex-1">
-                      <BookCover source={s} size="md" />
-                      <div className="min-w-0 flex-1 h-[76px] flex flex-col justify-between">
-                        <div className="min-w-0 space-y-0.5">
-                          <p title={s.title} className="text-sm font-semibold text-slate-900 leading-[1.3] truncate">
-                            {s.title}
-                          </p>
-                          <p title={s.authorYear} className="text-[13px] text-slate-500 leading-[1.3] truncate">
-                            {s.authorYear}
-                          </p>
-                        </div>
-                        <p className="text-xs text-slate-600 leading-[1.35] line-clamp-2">
-                          {cleanScopeNote(s.scopeNote)}
-                        </p>
-                      </div>
-                    </div>
-                    {s.url && (
-                      <a
-                        href={s.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline shrink-0 cursor-pointer"
-                      >
-                        Abrir
-                        <ExternalLink className="w-3.5 h-3.5" />
+            {verificationSources.length > 0 && (
+              <details className="mt-4 border-t border-slate-100 pt-4 text-sm">
+                <summary className="cursor-pointer font-semibold text-slate-900">
+                  Fuentes de verificación ({verificationSources.length})
+                </summary>
+                <ul className="mt-2 space-y-2 pl-4">
+                  {verificationSources.map(({ uri, title }) => (
+                    <li key={uri}>
+                      <a href={uri} target="_blank" rel="noreferrer" className="break-words font-medium text-indigo-700 underline underline-offset-2">
+                        {title}
                       </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
-          </section>
-          {verificationSources.length > 0 && (
-            <details className="rounded-xl border border-slate-200 px-4 py-3 text-sm">
-              <summary className="cursor-pointer font-semibold text-slate-900">
-                Fuentes de verificación ({verificationSources.length})
-              </summary>
-              <ul className="mt-2 space-y-2 pl-4">
-                {verificationSources.map(({ uri, title }) => (
-                  <li key={uri}>
-                    <a
-                      href={uri}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="break-words font-medium text-indigo-700 underline underline-offset-2"
-                    >
-                      {title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
+          </>
+        )}
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Info } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 // Keep the estimate supplied by the map. Only extract an explicitly stated week count.
 function splitEstimate(value: string) {
@@ -19,6 +19,7 @@ function splitEstimate(value: string) {
 
 export function EstimateSummary({ duration }: { duration: string }) {
   const id = useId();
+  const trigger = useRef<HTMLSpanElement>(null);
   const [offset, setOffset] = useState<number | null>(null);
   const { weeks, details } = splitEstimate(duration);
 
@@ -27,8 +28,15 @@ export function EstimateSummary({ duration }: { duration: string }) {
     function dismiss(event: KeyboardEvent) {
       if (event.key === 'Escape') setOffset(null);
     }
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !trigger.current?.contains(event.target)) setOffset(null);
+    }
     window.addEventListener('keydown', dismiss);
-    return () => window.removeEventListener('keydown', dismiss);
+    window.addEventListener('pointerdown', dismissOutside);
+    return () => {
+      window.removeEventListener('keydown', dismiss);
+      window.removeEventListener('pointerdown', dismissOutside);
+    };
   }, [offset]);
 
   function show(trigger: HTMLElement) {
@@ -42,6 +50,7 @@ export function EstimateSummary({ duration }: { duration: string }) {
       <span>Estimado: <span className="font-medium text-slate-700">{weeks}</span></span>
       {details && (
         <span
+          ref={trigger}
           className="relative inline-flex"
           onPointerEnter={(event) => {
             if (event.pointerType !== 'touch') show(event.currentTarget);
@@ -68,7 +77,7 @@ export function EstimateSummary({ duration }: { duration: string }) {
           <span
             id={id}
             role="tooltip"
-            className={offset === null ? 'sr-only' : 'absolute top-full z-20 w-64 max-w-[calc(100vw-2rem)] pt-1'}
+            className={offset === null ? 'sr-only' : 'absolute top-full z-20 w-64 max-w-[calc(100vw-2rem)] pt-1 pointer-coarse:pointer-events-none'}
             style={offset === null ? undefined : { left: offset }}
           >
             <span className="block rounded-lg border border-slate-200 bg-white p-2.5 text-xs leading-5 text-slate-700 shadow-md">

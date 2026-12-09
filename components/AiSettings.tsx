@@ -127,7 +127,7 @@ export function AiSettings({ activeProvider, onChange, chatgpt }: AiSettingsProp
         ) : (
           <>
             <p id={`${id}-help`} className="mt-1 text-sm leading-6 text-slate-600">
-              Usa una clave de la consola del proveedor elegido. Se borra al recargar la página.
+              La clave se borra al recargar la página.
             </p>
 
             <form method="dialog" onSubmit={handleSubmit} className="mt-4">

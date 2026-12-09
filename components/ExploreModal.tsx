@@ -1,121 +1,56 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { X, Compass } from 'lucide-react';
+import type { Ref } from 'react';
+import { X } from 'lucide-react';
 import { displayFont } from '@/lib/fonts';
 
 interface ExploreModalProps {
-  open: boolean;
-  onClose: () => void;
+  dialogRef: Ref<HTMLDialogElement>;
   onSelectTopic: (topic: string) => void;
 }
 
 const CURATED_TOPICS = [
-  {
-    title: 'Finanzas Cuantitativas',
-    meta: 'Nivel: Avanzado · Estimado: 14 semanas',
-    desc: 'Cálculo estocástico, valoración de derivados, gestión de riesgo y microestructura.',
-  },
-  {
-    title: 'Rust y Programación de Sistemas',
-    meta: 'Nivel: Intermedio · Estimado: 10 semanas',
-    desc: 'Ownership, concurrencia sin data races, memoria de bajo nivel y rendimiento.',
-  },
-  {
-    title: 'Arquitectura de Sistemas Distribuidos',
-    meta: 'Nivel: Avanzado · Estimado: 12 semanas',
-    desc: 'Consenso (Raft/Paxos), replicación, particionado y resiliencia en producción.',
-  },
-  {
-    title: 'Copywriting de Respuesta Directa',
-    meta: 'Nivel: Intermedio · Estimado: 6 semanas',
-    desc: 'Investigación de audiencia, estructuras persuasivas, ofertas y pruebas A/B.',
-  },
-  {
-    title: 'Diseño de Productos Digitales (UX/UI)',
-    meta: 'Nivel: Intermedio · Estimado: 8 semanas',
-    desc: 'Arquitectura de información, sistemas de diseño, tipografía y usabilidad.',
-  },
-  {
-    title: 'Aprendizaje Automático Moderno (ML)',
-    meta: 'Nivel: Avanzado · Estimado: 14 semanas',
-    desc: 'Fundamentos estadísticos, optimización, transformers y evaluación rigurosa.',
-  },
+  'Finanzas cuantitativas',
+  'Rust y programación de sistemas',
+  'Arquitectura de sistemas distribuidos',
+  'Copywriting de respuesta directa',
+  'Diseño de productos digitales (UX/UI)',
+  'Aprendizaje automático moderno (ML)',
 ];
 
-export function ExploreModal({ open, onClose, onSelectTopic }: ExploreModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
+export function ExploreModal({ dialogRef, onSelectTopic }: ExploreModalProps) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-labelledby="explore-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-[2px]"
-      onClick={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+      className="m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl backdrop:bg-slate-900/35"
     >
-      <div
-        className="w-full max-w-2xl max-h-[82vh] bg-white border border-slate-200 rounded-2xl shadow-xl flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <Compass className="w-4 h-4" />
-            </span>
-            <div>
-              <h2
-                id="explore-modal-title"
-                className={`${displayFont.className} text-xl font-bold text-slate-900 leading-snug`}
-              >
-                Explorar disciplinas
-              </h2>
-              <p className="text-sm text-slate-500">
-                Elige un tema para rellenar el generador y crear su mapa completo
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar explorar"
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+      <div className="p-4 sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="explore-modal-title" className={`${displayFont.className} text-xl font-bold`}>Ideas para un mapa</h2>
+          <form method="dialog">
+            <button type="submit" aria-label="Cerrar ideas" className="cursor-pointer rounded-lg p-2 text-slate-600 hover:bg-slate-100">
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          </form>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {CURATED_TOPICS.map((item) => (
+        <ul className="mt-3 space-y-1">
+          {CURATED_TOPICS.map((topic) => (
+            <li key={topic}>
               <button
-                key={item.title}
                 type="button"
-                onClick={() => {
-                  onSelectTopic(item.title);
-                  onClose();
-                }}
-                className="text-left rounded-xl border border-slate-200/90 hover:border-indigo-400 hover:bg-indigo-50/30 p-4 space-y-1.5 transition-all cursor-pointer"
+                onClick={() => onSelectTopic(topic)}
+                className="min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-800 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
               >
-                <p className={`${displayFont.className} text-base font-bold text-slate-900 leading-snug`}>
-                  {item.title}
-                </p>
-                <p className="text-xs font-medium text-indigo-600">{item.meta}</p>
-                <p className="text-sm text-slate-600 leading-snug">{item.desc}</p>
+                {topic}
               </button>
-            ))}
-          </div>
-        </div>
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
+    </dialog>
   );
 }
