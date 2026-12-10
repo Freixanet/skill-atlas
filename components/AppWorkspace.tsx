@@ -109,7 +109,7 @@ export function AppWorkspace() {
       const current = curricula.find(item => item.id === imported.curriculum.id);
       const older = Boolean(current && current.updatedAtIso > imported.curriculum.updatedAtIso);
       const clean: Curriculum = {
-        ...imported.curriculum, id: older ? `curr_${crypto.randomUUID()}` : imported.curriculum.id,
+        ...imported.curriculum, id: older || imported.curriculum.id === DEMO_CURRICULUM.id ? `curr_${crypto.randomUUID()}` : imported.curriculum.id,
         updatedAtIso: new Date().toISOString(), isDemo: false,
       };
       saveCurriculum(clean);
