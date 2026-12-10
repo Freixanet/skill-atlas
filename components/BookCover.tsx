@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { getApiUrl } from '@/lib/api-url';
 import { isAllowedCoverUrl } from '@/lib/book-covers';
-import { displayFont } from '@/lib/fonts';
 import type { PrimarySource } from '@/lib/types';
 
 interface BookCoverProps {
@@ -148,7 +147,7 @@ export function BookCover({ source }: BookCoverProps) {
       <div className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-black/25 border-r border-white/15" />
       <div className="space-y-1">
         <div className={`h-[2px] w-4 rounded-full ${palette.accent}`} />
-        <p className={`${displayFont.className} text-[7px] font-bold leading-[1.2] ${palette.text} line-clamp-4`}>
+        <p className={`text-[7px] font-bold leading-[1.2] ${palette.text} line-clamp-4`}>
           {source.title}
         </p>
       </div>

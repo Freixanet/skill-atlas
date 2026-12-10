@@ -2,7 +2,6 @@
 
 import type { Ref } from 'react';
 import { X } from 'lucide-react';
-import { displayFont } from '@/lib/fonts';
 
 interface ExploreModalProps {
   dialogRef: Ref<HTMLDialogElement>;
@@ -30,7 +29,7 @@ export function ExploreModal({ dialogRef, onSelectTopic }: ExploreModalProps) {
     >
       <div className="p-4 sm:p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="explore-modal-title" className={`${displayFont.className} text-xl font-bold`}>Ideas para un mapa</h2>
+          <h2 id="explore-modal-title" className="text-xl font-bold">Ideas para un mapa</h2>
           <form method="dialog">
             <button type="submit" aria-label="Cerrar ideas" className="cursor-pointer rounded-lg p-2 text-slate-600 hover:bg-slate-100">
               <X aria-hidden="true" className="size-5" />

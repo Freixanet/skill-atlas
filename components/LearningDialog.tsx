@@ -6,6 +6,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useCopyText } from '@/hooks/use-copy-text';
 import { generateMasterMarkdown, getUnitSources } from '@/lib/curriculum-engine';
+import { monoFont } from '@/lib/fonts';
 import { filesForSession, handoffText, normalizedCommand } from '@/lib/learning-session';
 import type { Curriculum, ExamTurnStructured, StudyTurnStructured } from '@/lib/types';
 
@@ -20,7 +21,7 @@ interface LearningDialogProps {
   onClose: () => void;
 }
 
-const field = 'w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:text-sm';
+const field = 'w-full rounded-xl border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20';
 const secondary = 'inline-flex min-h-10 items-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50';
 const primary = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50';
 const handoffLabels = {
@@ -145,7 +146,7 @@ export function LearningDialog({ curriculum, unitId, automatic, request, onChang
           <form onSubmit={submit} className="space-y-4">
             {!inExam && !started && (
               <>
-                {curriculum.epistemicBoundaryNote && <p className="text-sm leading-relaxed text-slate-600">{curriculum.epistemicBoundaryNote}</p>}
+                {curriculum.epistemicBoundaryNote && <p className="reading-text text-slate-700">{curriculum.epistemicBoundaryNote}</p>}
                 {curriculum.lane !== 'A' && !session?.projectConfirmed && (
                   <details className="rounded-xl border border-slate-200 p-3">
                     <summary className="cursor-pointer text-sm font-semibold">Diagnóstico rápido</summary>
@@ -230,7 +231,7 @@ export function LearningDialog({ curriculum, unitId, automatic, request, onChang
 
 function StudyContent({ turn }: { turn: StudyTurnStructured }) {
   return (
-    <article aria-label="Turno de estudio" className="space-y-3 text-sm leading-relaxed text-slate-800 sm:text-base">
+    <article aria-label="Turno de estudio" className="reading-text mx-auto space-y-3 text-slate-800">
       <div className="rounded-xl bg-slate-50 p-3 text-sm">
         <p className="font-semibold">{turn.unitId} · {turn.blockId} ({turn.blockIndexInUnit} de {turn.totalBlocksInUnit}) · {turn.planeLabel}</p>
         <p className="mt-1">{turn.sourceAnchor} · {turn.sourceMode}</p>
@@ -243,7 +244,7 @@ function StudyContent({ turn }: { turn: StudyTurnStructured }) {
       {turn.coreParagraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
       {turn.formalization && <p>{turn.formalization}</p>}
       {turn.attachmentEvidence?.excerpt && <blockquote className="border-l-2 border-indigo-200 pl-3 text-sm text-slate-700">{turn.attachmentEvidence.excerpt}</blockquote>}
-      {turn.calculations?.map((proof, index) => <p key={index} className="wrap-anywhere text-sm text-indigo-800">{proof.expression} = {proof.result} ({proof.engine})</p>)}
+      {turn.calculations?.map((proof, index) => <p key={index} className={`${monoFont.className} text-sm text-indigo-800`}>{proof.expression} = {proof.result} ({proof.engine})</p>)}
       {turn.antiErrorVaccine && <p><strong>Error que conviene evitar.</strong> {turn.antiErrorVaccine}</p>}
       {turn.debtControl && <p className="text-sm text-slate-600">{turn.debtControl}</p>}
       {turn.sideNote && <aside className="border-l-2 border-slate-200 pl-3 text-sm"><strong>Nota al margen.</strong> {turn.sideNote}</aside>}
@@ -259,7 +260,7 @@ const diagnosisNames = { globalEliteMastery: 'Dominio equivalente a la élite', 
 
 function ExamContent({ turn }: { turn: ExamTurnStructured }) {
   return (
-    <article className="space-y-3 rounded-xl border border-slate-200 p-4 text-sm leading-relaxed sm:text-base">
+    <article className="reading-text mx-auto space-y-3 rounded-xl border border-slate-200 p-4">
       {turn.verdict !== 'none' && <p role="status" className={`font-semibold ${turn.verdict === 'APROBADO' ? 'text-emerald-700' : 'text-amber-800'}`}>{turn.verdict}</p>}
       <div className="wrap-anywhere [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_ul]:list-disc [&_ul]:pl-5"><ReactMarkdown remarkPlugins={[remarkGfm]}>{turn.content}</ReactMarkdown></div>
       {turn.rubricChecks && <dl className="text-sm">{Object.entries(turn.rubricChecks).map(([key, value]) => <div key={key} className="mt-2"><dt className="font-semibold">{rubricNames[key as keyof typeof rubricNames]}</dt><dd>{value}</dd></div>)}</dl>}

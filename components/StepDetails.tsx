@@ -1,15 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Check, Copy } from 'lucide-react';
 import { SourceList } from './SourceList';
 import { useCopyText } from '@/hooks/use-copy-text';
-import { displayFont } from '@/lib/fonts';
 import type { AtomicBlock, CurriculumUnit, PrimarySource } from '@/lib/types';
 
 interface StepDetailsProps {
-  stepNumber: number;
-  totalSteps: number;
   getStudyPrompt: () => string;
   unit: CurriculumUnit;
   blocks: AtomicBlock[];
@@ -19,7 +16,7 @@ interface StepDetailsProps {
   onStudy: () => void;
 }
 
-export function StepDetails({ stepNumber, totalSteps, getStudyPrompt, unit, blocks, sources, canStudy, studyLabel, onStudy }: StepDetailsProps) {
+export function StepDetails({ getStudyPrompt, unit, blocks, sources, canStudy, studyLabel, onStudy }: StepDetailsProps) {
   const { copy, result } = useCopyText();
   const [showSources, setShowSources] = useState(false);
 
@@ -27,17 +24,26 @@ export function StepDetails({ stepNumber, totalSteps, getStudyPrompt, unit, bloc
     <section aria-labelledby="selected-step-title" className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-64">
-          <p className="text-xs font-medium text-slate-500">Paso {stepNumber} de {totalSteps}</p>
-          <h2 id="selected-step-title" className={`${displayFont.className} mt-1 text-xl font-bold leading-snug text-slate-900 sm:text-2xl`}>
+          <h2 id="selected-step-title" className="text-xl font-bold leading-snug wrap-anywhere text-slate-900 sm:text-2xl">
             {unit.title}
           </h2>
-          <p className="mt-1.5 max-w-[75ch] text-sm leading-relaxed text-slate-600 sm:text-base">{unit.summary}</p>
+          <p className="reading-text mt-1.5 text-slate-700">{unit.summary}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canStudy && <button type="button" onClick={onStudy} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+          {canStudy && <button type="button" onClick={onStudy} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
             <BookOpen aria-hidden="true" className="size-4" /> {studyLabel}
           </button>}
-          {canStudy && <button type="button" onClick={() => void copy(getStudyPrompt())} className="min-h-10 cursor-pointer rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Copiar guion de estudio</button>}
+          {canStudy && (
+            <button
+              type="button"
+              aria-label="Copiar guion de estudio"
+              title="Copiar guion de estudio"
+              onClick={() => void copy(getStudyPrompt())}
+              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              {result === 'copied' ? <Check aria-hidden="true" className="size-[18px] text-emerald-700" /> : <Copy aria-hidden="true" className="size-[18px]" />}
+            </button>
+          )}
         </div>
       </div>
 
@@ -51,7 +57,7 @@ export function StepDetails({ stepNumber, totalSteps, getStudyPrompt, unit, bloc
             {blocks.map((block) => (
               <li key={block.id} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4 marker:font-semibold marker:text-indigo-700">
                 <h4 className="inline font-semibold leading-snug wrap-anywhere text-slate-900">{block.title}</h4>
-                <p className="mt-2 text-sm leading-relaxed wrap-anywhere text-slate-700 sm:text-base">{block.competencies}</p>
+                <p className="reading-text mt-2 text-slate-700">{block.competencies}</p>
               </li>
             ))}
           </ol>

@@ -4,7 +4,7 @@ import React, { useId, useMemo } from 'react';
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { computeDagLayout } from '@/lib/curriculum-engine';
 import { useMapViewport } from '@/hooks/use-map-viewport';
-import { displayFont, monoFont } from '@/lib/fonts';
+import { monoFont } from '@/lib/fonts';
 import type { Curriculum, CurriculumUnit } from '@/lib/types';
 
 interface MapCanvasProps {
@@ -221,7 +221,7 @@ export function MapCanvas({
                   }`}
                 >
                   <h3
-                    className={`${displayFont.className} text-base font-bold text-slate-900 leading-snug line-clamp-2`}
+                    className="text-base font-bold leading-snug text-slate-900 line-clamp-2"
                   >
                     {paddedNum}. {node.unit.title}
                   </h3>

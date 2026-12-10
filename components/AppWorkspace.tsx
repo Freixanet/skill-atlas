@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
-  Compass,
+  Lightbulb,
   Loader2,
   Copy,
   Check,
@@ -24,7 +24,7 @@ import { AI_PROVIDERS, type AiCredential } from '@/lib/ai-providers';
 import { getApiUrl } from '@/lib/api-url';
 import { detectInputLane, generateHandoffPrompt, generateMasterMarkdown, getUnitSources, parseMasterMarkdown } from '@/lib/curriculum-engine';
 import { cumulativeDue, isAvailable, normalizedCommand, openExamination, pruneOptionalBranch, studyCommands } from '@/lib/learning-session';
-import { displayFont } from '@/lib/fonts';
+import { brandFont } from '@/lib/fonts';
 import {
   auth,
   createCurriculumDoc,
@@ -371,14 +371,9 @@ export function AppWorkspace() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
         <div className="mx-auto grid max-w-[1360px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-5 lg:px-8">
           <div className="flex items-center gap-1.5 sm:gap-3">
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <span className="hidden size-8 items-center justify-center rounded-lg bg-indigo-600 text-white min-[360px]:flex">
-                <Compass aria-hidden="true" className="size-[18px]" />
-              </span>
-              <span className={`${displayFont.className} text-base font-bold tracking-tight text-slate-900 sm:text-lg`}>
-                Skill<span className="text-indigo-600">Atlas</span>
-              </span>
-            </div>
+            <span className={`${brandFont.className} whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:text-lg`}>
+              Skill<span className="text-indigo-600">Atlas</span>
+            </span>
             <button
               type="button"
               aria-haspopup="dialog"
@@ -419,9 +414,9 @@ export function AppWorkspace() {
               disabled={isCreating}
               aria-haspopup="dialog"
               onClick={() => exploreDialog.current?.showModal()}
-              className="min-h-10 shrink-0 cursor-pointer rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Ideas
+              <Lightbulb aria-hidden="true" className="size-4" /> Ideas
             </button>
           </form>
 
@@ -477,7 +472,7 @@ export function AppWorkspace() {
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0 flex-1 basis-[22rem] space-y-1.5">
-            <h1 className={`${displayFont.className} text-2xl font-bold leading-tight tracking-tight text-slate-900 wrap-anywhere sm:text-[32px]`}>
+            <h1 className="text-2xl font-bold leading-tight text-slate-900 wrap-anywhere sm:text-[32px]">
               {activeCurriculum.title}
             </h1>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-slate-600">
@@ -527,8 +522,6 @@ export function AppWorkspace() {
           <StepDetails
             key={`${activeCurriculum.id}:${selectedUnit.id}`}
             unit={selectedUnit}
-            stepNumber={selectedIndex + 1}
-            totalSteps={activeCurriculum.units.length}
             getStudyPrompt={() => generateHandoffPrompt(activeCurriculum, selectedUnit.id === activeCurriculum.activeUnitId ? 'refresh' : 'continue', selectedUnit.id)}
             blocks={selectedBlocks}
             sources={[...selectedUnitSources.closedPdfs, ...selectedUnitSources.autoAi]}

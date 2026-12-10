@@ -5,7 +5,6 @@ import { Copy, X } from 'lucide-react';
 import { SourceList } from './SourceList';
 import { useCopyText } from '@/hooks/use-copy-text';
 import { formatApaBibliography } from '@/lib/curriculum-engine';
-import { displayFont } from '@/lib/fonts';
 import type { Curriculum } from '@/lib/types';
 
 interface AllSourcesModalProps {
@@ -35,7 +34,7 @@ export function AllSourcesModal({ dialogRef, open, curriculum, onClose }: AllSou
     >
       <div className="p-4 sm:p-6">
         <div className="flex items-start justify-between gap-3">
-          <h2 id="all-sources-title" className={`${displayFont.className} text-xl font-bold`}>Libros y fuentes del mapa</h2>
+          <h2 id="all-sources-title" className="text-xl font-bold">Libros y fuentes del mapa</h2>
           <form method="dialog">
             <button type="submit" aria-label="Cerrar biblioteca" className="cursor-pointer rounded-lg p-2 text-slate-600 hover:bg-slate-100">
               <X aria-hidden="true" className="size-5" />
