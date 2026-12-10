@@ -1,6 +1,9 @@
+import dynamic from 'next/dynamic';
 import { BookCover } from './BookCover';
 import { SourceLink } from './SourceLink';
 import type { PrimarySource } from '@/lib/types';
+
+const SourceNote = dynamic(() => import('./SourceNote'));
 
 export function SourceList({ sources, showScope = false }: { sources: PrimarySource[]; showScope?: boolean }) {
   return (
@@ -23,11 +26,14 @@ export function SourceList({ sources, showScope = false }: { sources: PrimarySou
                 )}
               </div>
               {showScope && source.scopeNote && (
-                <p className="reading-text mt-1 text-slate-700">
-                  {source.scopeNote.replace(/\s*\(B\d+(?:,\s*B\d+)*\)/g, '').replace(/\s+\./g, '.').trim()}
-                </p>
+                <SourceNote
+                  text={source.scopeNote.replace(/\s*\(B\d+(?:,\s*B\d+)*\)/g, '').replace(/\s+\./g, '.').trim()}
+                  className="text-slate-700"
+                />
               )}
-              {showScope && source.replicationWarning && <p className="reading-text mt-1 text-amber-900">Nota empírica. {source.replicationWarning}</p>}
+              {showScope && source.replicationWarning && (
+                <SourceNote text={`Nota empírica. ${source.replicationWarning}`} className="text-amber-900" />
+              )}
             </div>
           </li>
         );

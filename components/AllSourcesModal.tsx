@@ -3,27 +3,16 @@
 import type { Ref } from 'react';
 import { Copy, X } from 'lucide-react';
 import { SourceList } from './SourceList';
-import { SourceLink } from './SourceLink';
+import { getSourceLinkLabel, SourceLink } from './SourceLink';
 import { useCopyText } from '@/hooks/use-copy-text';
 import { formatApaBibliography } from '@/lib/curriculum-engine';
-import type { Curriculum, GroundingCitation } from '@/lib/types';
+import type { Curriculum } from '@/lib/types';
 
 interface AllSourcesModalProps {
   dialogRef: Ref<HTMLDialogElement>;
   open: boolean;
   curriculum: Curriculum;
   onClose: () => void;
-}
-
-function getCitationLabel({ title, uri, canonicalUri }: GroundingCitation) {
-  const name = title.trim();
-  if (name && !/^(?:https?:\/\/|www\.)/i.test(name)) return name;
-
-  try {
-    return new URL(canonicalUri ?? uri).hostname.replace(/^www\./i, '') || 'Ver referencia';
-  } catch {
-    return 'Ver referencia';
-  }
 }
 
 export function AllSourcesModal({ dialogRef, open, curriculum, onClose }: AllSourcesModalProps) {
@@ -77,9 +66,9 @@ export function AllSourcesModal({ dialogRef, open, curriculum, onClose }: AllSou
                   Fuentes de verificación ({verificationSources.length})
                 </summary>
                 <ul className="mt-2 flex flex-wrap gap-2">
-                  {verificationSources.map(citation => (
-                    <li key={citation.uri} className="min-w-0 max-w-full">
-                      <SourceLink href={citation.uri} label={getCitationLabel(citation)} />
+                  {verificationSources.map(({ uri, title, canonicalUri }) => (
+                    <li key={uri} className="min-w-0 max-w-full">
+                      <SourceLink href={uri} label={getSourceLinkLabel(title, canonicalUri ?? uri)} />
                     </li>
                   ))}
                 </ul>
