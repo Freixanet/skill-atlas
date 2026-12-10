@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BookOpen, Check, Copy } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { SourceList } from './SourceList';
 import { useCopyText } from '@/hooks/use-copy-text';
 import type { AtomicBlock, CurriculumUnit, PrimarySource } from '@/lib/types';
@@ -11,12 +11,10 @@ interface StepDetailsProps {
   unit: CurriculumUnit;
   blocks: AtomicBlock[];
   sources: PrimarySource[];
-  canStudy: boolean;
-  studyLabel: string;
-  onStudy: () => void;
+  canCopyStudyPrompt: boolean;
 }
 
-export function StepDetails({ getStudyPrompt, unit, blocks, sources, canStudy, studyLabel, onStudy }: StepDetailsProps) {
+export function StepDetails({ getStudyPrompt, unit, blocks, sources, canCopyStudyPrompt }: StepDetailsProps) {
   const { copy, result } = useCopyText();
   const [showSources, setShowSources] = useState(false);
 
@@ -29,22 +27,17 @@ export function StepDetails({ getStudyPrompt, unit, blocks, sources, canStudy, s
           </h2>
           <p className="reading-text mt-1.5 text-slate-700">{unit.summary}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {canStudy && <button type="button" onClick={onStudy} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
-            <BookOpen aria-hidden="true" className="size-4" /> {studyLabel}
-          </button>}
-          {canStudy && (
-            <button
-              type="button"
-              aria-label="Copiar guion de estudio"
-              title="Copiar guion de estudio"
-              onClick={() => void copy(getStudyPrompt())}
-              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-            >
-              {result === 'copied' ? <Check aria-hidden="true" className="size-[18px] text-emerald-700" /> : <Copy aria-hidden="true" className="size-[18px]" />}
-            </button>
-          )}
-        </div>
+        {canCopyStudyPrompt && (
+          <button
+            type="button"
+            aria-label="Copiar guion de estudio"
+            title="Copiar guion de estudio"
+            onClick={() => void copy(getStudyPrompt())}
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          >
+            {result === 'copied' ? <Check aria-hidden="true" className="size-[18px] text-emerald-700" /> : <Copy aria-hidden="true" className="size-[18px]" />}
+          </button>
+        )}
       </div>
 
       {result === 'copied' && <p role="status" className="text-sm text-emerald-700">Guion copiado. Pégalo en tu asistente de IA.</p>}

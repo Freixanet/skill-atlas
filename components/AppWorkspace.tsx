@@ -8,6 +8,7 @@ import {
   Copy,
   Check,
   Library,
+  BookOpen,
   Bookmark,
   X,
 } from 'lucide-react';
@@ -36,6 +37,12 @@ import { DEMO_CURRICULUM } from '@/lib/seed-data';
 import type { Curriculum } from '@/lib/types';
 
 const LOCAL_STORAGE_KEY = 'sin_huecos_curricula_v1';
+const iconButton = 'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50';
+const learningActionLabels = {
+  exam: 'Abrir examen ciego',
+  cumulative: 'Abrir corte acumulativo',
+  complete: 'Ver sesión cerrada',
+};
 
 function getDisplayDuration(curriculum: Curriculum): string {
   if (curriculum.estimatedDuration) return curriculum.estimatedDuration;
@@ -364,25 +371,23 @@ export function AppWorkspace() {
   const displayLevel = activeCurriculum.level?.trim();
   const displayDuration = getDisplayDuration(activeCurriculum);
   const sessionMap = curricula.find(item => item.id === learningTarget?.mapId);
-  const sessionMode = activeCurriculum.learning?.mode;
+  const session = activeCurriculum.learning;
+  const sessionMode = session?.mode;
+  const handoff = session?.handoff;
+  const canStudySelected = Boolean(selectedUnit && selectedUnit.status !== 'validada' && isAvailable(activeCurriculum, selectedUnit));
+  const assessmentMode = sessionMode !== 'study' ? sessionMode : undefined;
+  const canOpenLearning = Boolean(assessmentMode || canStudySelected);
+  const studyLabel = session?.studyTurn ? 'Retomar estudio' : 'Abrir estudio';
+  const learningLabel = assessmentMode ? learningActionLabels[assessmentMode] : studyLabel;
+  const saveLabel = user ? 'Guardar este mapa en Google' : 'Guardar tus mapas con Google';
 
   return (
     <div className="min-h-screen bg-[#f8f9fc] flex flex-col">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
         <div className="mx-auto grid max-w-[1360px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-5 lg:px-8">
-          <div className="flex items-center gap-1.5 sm:gap-3">
-            <span className={`${brandFont.className} whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:text-lg`}>
-              Skill<span className="text-indigo-600">Atlas</span>
-            </span>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => savedMapsDialog.current?.showModal()}
-              className="min-h-10 cursor-pointer whitespace-nowrap rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
-            >
-              Mis Mapas
-            </button>
-          </div>
+          <span className={`${brandFont.className} whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:text-lg`}>
+            Skill<span className="text-indigo-600">Atlas</span>
+          </span>
 
           <form
             onSubmit={handleGenerateMap}
@@ -421,31 +426,25 @@ export function AppWorkspace() {
           </form>
 
           <div className="col-start-2 row-start-1 flex items-center gap-1 sm:gap-2 lg:col-start-3">
-            {user ? (
-              <button
-                type="button"
-                disabled={authLoading}
-                onClick={() => void saveActiveMapToGoogle()}
-                title="Guardar este mapa en Google"
-                aria-label="Guardar este mapa en Google"
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
-              >
-                <Bookmark aria-hidden="true" className="size-4" />
-                <span className="hidden sm:inline">{authLoading ? 'Guardando…' : 'Guardar'}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={authLoading}
-                onClick={() => void handleSignIn()}
-                aria-label="Guardar tus mapas con Google"
-                title="Guardar tus mapas con Google"
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed"
-              >
-                <Bookmark aria-hidden="true" className="size-4" />
-                <span className="hidden sm:inline">{authLoading ? 'Conectando…' : 'Guardar'}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => savedMapsDialog.current?.showModal()}
+              className="min-h-11 cursor-pointer whitespace-nowrap rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            >
+              Mis mapas
+            </button>
+            <button
+              type="button"
+              disabled={authLoading}
+              aria-busy={authLoading}
+              onClick={user ? saveActiveMapToGoogle : handleSignIn}
+              aria-label={saveLabel}
+              title={saveLabel}
+              className={`${iconButton} ${user ? 'text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+            >
+              {authLoading ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Bookmark aria-hidden="true" className="size-4" />}
+            </button>
             <AiSettings
               activeProvider={aiCredential?.provider ?? null}
               chatgpt={chatgpt}
@@ -475,13 +474,28 @@ export function AppWorkspace() {
             <h1 className="text-2xl font-bold leading-tight text-slate-900 wrap-anywhere sm:text-[32px]">
               {activeCurriculum.title}
             </h1>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-slate-600">
-              <span>{activeCurriculum.units.length} {activeCurriculum.units.length === 1 ? 'paso' : 'pasos'}</span>
-              {displayLevel && <span>{displayLevel}</span>}
-              <EstimateSummary key={activeCurriculum.id} duration={displayDuration} />
-            </div>
+            <ul role="list" aria-label="Datos del mapa" className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-slate-600">
+              <li>{activeCurriculum.units.length} {activeCurriculum.units.length === 1 ? 'paso' : 'pasos'}</li>
+              {displayLevel && <li className="inline-flex items-baseline gap-2"><span aria-hidden="true" className="text-slate-400">·</span>{displayLevel}</li>}
+              <li className="inline-flex items-baseline gap-2">
+                <span aria-hidden="true" className="text-slate-400">·</span>
+                <EstimateSummary key={activeCurriculum.id} duration={displayDuration} />
+              </li>
+            </ul>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {canOpenLearning && !handoff && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={learningLabel}
+                title={learningLabel}
+                onClick={() => openLearning(activeCurriculum, session?.history.length ? activeCurriculum.activeUnitId : selectedUnit?.id)}
+                className={`${iconButton} border border-indigo-100 bg-indigo-50 text-indigo-800 hover:bg-indigo-100`}
+              >
+                <BookOpen aria-hidden="true" className="size-[18px]" />
+              </button>
+            )}
             <button
               type="button"
               aria-haspopup="dialog"
@@ -495,19 +509,21 @@ export function AppWorkspace() {
             </button>
             <button
               type="button"
+              aria-label="Copiar mapa"
+              title="Copiar mapa"
               onClick={() => void copyMap(generateMasterMarkdown(activeCurriculum))}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              className={`${iconButton} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
             >
-              <Copy aria-hidden="true" className="size-4" /> Copiar mapa
+              {copyMapResult === 'copied' ? <Check aria-hidden="true" className="size-[18px] text-emerald-700" /> : <Copy aria-hidden="true" className="size-[18px]" />}
             </button>
           </div>
         </div>
         {copyMapResult === 'copied' && <p role="status" className="text-sm text-emerald-700">Mapa copiado.</p>}
         {copyMapResult === 'error' && <p role="alert" className="text-sm text-red-700">No se pudo copiar el mapa. Comprueba el permiso del portapapeles.</p>}
 
-        {activeCurriculum.learning?.handoff && (
+        {handoff && (
           <button type="button" onClick={() => openLearning(activeCurriculum)} className="inline-flex min-h-10 items-center rounded-xl bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">
-            {sessionMode === 'exam' ? 'Abrir examen ciego' : sessionMode === 'cumulative' ? 'Abrir corte acumulativo' : 'Retomar en sesión nueva'}
+            {assessmentMode ? learningLabel : 'Retomar en sesión nueva'}
           </button>
         )}
 
@@ -525,9 +541,7 @@ export function AppWorkspace() {
             getStudyPrompt={() => generateHandoffPrompt(activeCurriculum, selectedUnit.id === activeCurriculum.activeUnitId ? 'refresh' : 'continue', selectedUnit.id)}
             blocks={selectedBlocks}
             sources={[...selectedUnitSources.closedPdfs, ...selectedUnitSources.autoAi]}
-            canStudy={sessionMode === 'exam' || sessionMode === 'cumulative' || sessionMode === 'complete' || (selectedUnit.status !== 'validada' && isAvailable(activeCurriculum, selectedUnit))}
-            studyLabel={sessionMode === 'exam' ? 'Abrir examen ciego' : sessionMode === 'cumulative' ? 'Abrir corte acumulativo' : sessionMode === 'complete' ? 'Ver sesión cerrada' : activeCurriculum.learning?.studyTurn ? 'Retomar estudio' : 'Estudiar este paso'}
-            onStudy={() => openLearning(activeCurriculum, activeCurriculum.learning?.history.length ? activeCurriculum.activeUnitId : selectedUnit.id)}
+            canCopyStudyPrompt={canOpenLearning}
           />
         )}
         {activeCurriculum.lane === 'C' && !activeCurriculum.learning && !activeCurriculum.isDemo && selectedUnit && selectedUnit.id !== activeCurriculum.units[0]?.id && (
