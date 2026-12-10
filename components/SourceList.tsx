@@ -25,14 +25,8 @@ export function SourceList({ sources, showScope = false }: { sources: PrimarySou
                   <SourceLink href={source.url} label={linkLabel} accessibleName={`${linkLabel} · ${source.title}`} />
                 )}
               </div>
-              {showScope && source.scopeNote && (
-                <SourceNote
-                  text={source.scopeNote.replace(/\s*\(B\d+(?:,\s*B\d+)*\)/g, '').replace(/\s+\./g, '.').trim()}
-                  className="text-slate-700"
-                />
-              )}
-              {showScope && source.replicationWarning && (
-                <SourceNote text={`Nota empírica. ${source.replicationWarning}`} className="text-amber-900" />
+              {showScope && (source.scopeNote || source.replicationWarning) && (
+                <SourceNote scope={source.scopeNote} warning={source.replicationWarning} primaryUrl={source.url} />
               )}
             </div>
           </li>

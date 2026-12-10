@@ -1,14 +1,30 @@
 import type { ReactNode } from 'react';
 import { ArrowUpRight } from 'lucide-react';
+import { evidenceKey } from '@/lib/learning-contract';
+
+function getArxivId(url: URL) {
+  if (url.hostname.replace(/^www\./, '') !== 'arxiv.org') return;
+  return /^\/(?:abs|pdf)\/((?:\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})(?:v\d+)?)(?:\.pdf)?\/?$/i.exec(url.pathname)?.[1];
+}
+
+export function getSourceLinkKey(href: string) {
+  const key = evidenceKey(href);
+  if (!key) return '';
+  const arxivId = getArxivId(new URL(key));
+  return arxivId ? `arxiv:${arxivId}` : key;
+}
 
 export function getSourceLinkLabel(title: string, href: string) {
   const name = title.trim();
-  if (name && !/^(?:https?:\/\/|www\.|\S+\.[a-z]{2,}\/)/i.test(name)) return name;
-
   try {
-    return new URL(href).hostname.replace(/^www\./i, '') || 'Ver referencia';
+    const url = new URL(href);
+    const host = url.hostname.replace(/^www\./i, '');
+    const isCustomLabel = name && name.toLowerCase() !== host && !/^(?:https?:\/\/|www\.|\S+\.[a-z]{2,}\/)/i.test(name);
+    if (isCustomLabel) return name;
+    const arxivId = getArxivId(url);
+    return arxivId ? `arXiv ${arxivId}` : host || 'Ver referencia';
   } catch {
-    return 'Ver referencia';
+    return name || 'Ver referencia';
   }
 }
 
