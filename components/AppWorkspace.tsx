@@ -27,6 +27,7 @@ import { PREVIEW_MAP as DEMO_CURRICULUM } from '@/lib/preview-map';
 import type { Curriculum } from '@/lib/types';
 
 const LOCAL_STORAGE_KEY = 'skill_atlas_preview_maps_v1';
+const LEGACY_STORAGE_KEY = 'sin_huecos_curricula_v1';
 const iconButton = 'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50';
 
 function getDisplayDuration(curriculum: Curriculum): string | undefined {
@@ -69,8 +70,12 @@ export function AppWorkspace() {
     queueMicrotask(() => {
       if (cancelled) return;
       try {
-        const saved: Curriculum[] = JSON.parse(window.localStorage.getItem(LOCAL_STORAGE_KEY) ?? '[]');
-        if (Array.isArray(saved) && saved.length > 0) {
+        const stored = window.localStorage.getItem(LOCAL_STORAGE_KEY)
+          ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
+        const parsed: unknown = JSON.parse(stored ?? '[]');
+        if (!Array.isArray(parsed)) throw new Error('Invalid map storage');
+        const saved = (parsed as Curriculum[]).filter(map => !map.isDemo);
+        if (saved.length > 0) {
           setCurricula(saved);
           setActiveCurriculumId(saved[0].id);
           setSelectedUnitId(saved[0].activeUnitId);
