@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     if (!request.success) throw new LearningError('Escribe un tema válido para crear el mapa.');
     const { topic, explicitLane, projectContext } = request.data;
     const detected = detectInputLane(topic, explicitLane);
-    if (detected.mode !== 'new') throw new LearningError('Usa «Importar Archivo Maestro» para ejecutar un traspaso.');
+    if (detected.mode !== 'new') throw new LearningError('Importa el Archivo Maestro para abrir el mapa.');
     const { lane } = detected;
     const topicContext = `Petición del estudiante: ${JSON.stringify(topic)}. Proyecto indicado: ${JSON.stringify(projectContext ?? '')}.`;
 

@@ -193,7 +193,8 @@ export function MapCanvas({
               const stepNum = unitOrderMap.get(node.unit.id) ?? 1;
               const paddedNum = String(stepNum).padStart(2, '0');
               const briefDesc = getBriefCardDescription(node.unit);
-              const availability = { validada: 'Validado', en_curso: 'En estudio', desbloqueada: 'Disponible', bloqueada: 'Requiere pasos previos' }[node.availability];
+              const prerequisiteNumbers = node.unit.prerequisites.map(id => unitOrderMap.get(id) ?? id);
+              const prerequisites = prerequisiteNumbers.length ? `Pasos previos: ${prerequisiteNumbers.join(', ')}` : undefined;
 
               return (
                 <button
@@ -207,7 +208,7 @@ export function MapCanvas({
                   }}
                   aria-pressed={isSelected}
                   aria-label={`${paddedNum}. ${node.unit.title}`}
-                  aria-description={availability}
+                  aria-description={prerequisites}
                   style={{
                     left: pos.x,
                     top: pos.y,
@@ -229,7 +230,6 @@ export function MapCanvas({
                   <p className="text-sm text-slate-600 leading-snug line-clamp-2">
                     {briefDesc}
                   </p>
-                  <span className="text-xs font-medium text-slate-500">{availability}</span>
                 </button>
               );
             })}

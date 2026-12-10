@@ -11,10 +11,9 @@ interface StepDetailsProps {
   unit: CurriculumUnit;
   blocks: AtomicBlock[];
   sources: PrimarySource[];
-  canCopyStudyPrompt: boolean;
 }
 
-export function StepDetails({ getStudyPrompt, unit, blocks, sources, canCopyStudyPrompt }: StepDetailsProps) {
+export function StepDetails({ getStudyPrompt, unit, blocks, sources }: StepDetailsProps) {
   const { copy, result } = useCopyText();
   const [showSources, setShowSources] = useState(false);
 
@@ -27,17 +26,15 @@ export function StepDetails({ getStudyPrompt, unit, blocks, sources, canCopyStud
           </h2>
           <p className="reading-text mt-1.5 text-slate-700">{unit.summary}</p>
         </div>
-        {canCopyStudyPrompt && (
-          <button
-            type="button"
-            aria-label="Copiar guion de estudio"
-            title="Copiar guion de estudio"
-            onClick={() => void copy(getStudyPrompt())}
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-          >
-            {result === 'copied' ? <Check aria-hidden="true" className="size-[18px] text-emerald-700" /> : <Copy aria-hidden="true" className="size-[18px]" />}
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label="Copiar guion de estudio"
+          title="Copiar guion de estudio"
+          onClick={() => void copy(getStudyPrompt())}
+          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        >
+          {result === 'copied' ? <Check aria-hidden="true" className="size-[18px] text-emerald-700" /> : <Copy aria-hidden="true" className="size-[18px]" />}
+        </button>
       </div>
 
       {result === 'copied' && <p role="status" className="text-sm text-emerald-700">Guion copiado. Pégalo en tu asistente de IA.</p>}

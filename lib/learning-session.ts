@@ -3,7 +3,6 @@ import { LearningError } from './learning-contract';
 import type { Curriculum, CurriculumUnit, ExamTurnStructured, LearningSession, PlaneNumber, StudyTurnStructured } from './types';
 
 export const planeNumbers = [1, 2, 3, 4] as const;
-export const studyCommands = ['simple', 'tecnico', 'ejemplo', 'mapa', 'examen', 'sigue'] as const;
 export const normalizedCommand = (input: string) => input.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export function activeUnit(curriculum: Curriculum) {
