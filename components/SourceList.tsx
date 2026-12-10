@@ -32,6 +32,7 @@ export function SourceList({ sources, showScope = false }: { sources: PrimarySou
                 {source.scopeNote.replace(/\s*\(B\d+(?:,\s*B\d+)*\)/g, '').replace(/\s+\./g, '.').trim()}
               </p>
             )}
+            {showScope && source.replicationWarning && <p className="mt-1 text-xs leading-relaxed text-amber-900">Nota empírica. {source.replicationWarning}</p>}
           </div>
         </li>
       ))}

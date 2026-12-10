@@ -86,3 +86,24 @@ test('provider rejection returns an actionable message without repeating the key
     return true;
   });
 });
+
+test('Gemini preserves the citation link and identifies the work without fetching the redirect destination', async t => {
+  const redirect = 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/example';
+  const canonicalUri = 'https://example.com/library/linear-algebra';
+  const mocked = t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === 'generativelanguage.googleapis.com') {
+      return Response.json({ candidates: [{
+        content: { role: 'model', parts: [{ text: JSON.stringify(fixture) }] },
+        groundingMetadata: { groundingChunks: [{ web: { uri: redirect, title: 'Álgebra lineal' } }] },
+      }] });
+    }
+    assert.equal(url.href, redirect);
+    assert.equal(init?.method, 'HEAD');
+    assert.equal(init?.redirect, 'manual');
+    return new Response(null, { status: 302, headers: { Location: `${canonicalUri}?utm_source=gemini` } });
+  });
+  const result = await generateGroundedContent('Gemini mock-gemini-key', prompt, 'Devuelve JSON.');
+  assert.equal(mocked.mock.callCount(), 2);
+  assert.deepEqual(result.citations, [{ uri: redirect, canonicalUri, title: 'Álgebra lineal' }]);
+});

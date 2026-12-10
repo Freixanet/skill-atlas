@@ -29,6 +29,7 @@ export interface PrimarySource {
   url?: string;
   isbn?: string;
   coverUrl?: string;
+  evidenceUrl?: string;
 }
 
 export interface AtomicBlock {
@@ -40,6 +41,7 @@ export interface AtomicBlock {
   unitId: string;
   completedPlanes: PlaneNumber[];
   isZoomInjected?: boolean;
+  sourceAnchors?: { sourceId: string; section: string }[];
 }
 
 export interface CurriculumUnit {
@@ -65,9 +67,25 @@ export interface ConceptualDebt {
 export interface GroundingCitation {
   title: string;
   uri: string;
+  canonicalUri?: string;
+}
+
+export interface CurriculumResearch {
+  waves: {
+    findings: { area: string; finding: string; evidenceUrl: string }[];
+    citations: GroundingCitation[];
+  }[];
+  dimensions: { dimension: number; blockIds: string[]; reason?: string }[];
+}
+
+export interface CalculationEvidence {
+  expression: string;
+  result: number;
+  engine: 'Python' | 'Python WASM' | 'JavaScript';
 }
 
 export interface StudyTurnStructured {
+  assessment?: string;
   id: string;
   role: 'user' | 'assistant';
   unitId: string;
@@ -77,7 +95,7 @@ export interface StudyTurnStructured {
   plane: PlaneNumber;
   planeLabel: string;
   sourceAnchor: string;
-  sourceMode: 'PDF literal adjunto' | 'Verificación viva' | 'Síntesis sin PDF';
+  sourceMode: 'PDF literal adjunto' | 'EPUB literal adjunto' | 'Verificación viva' | 'Síntesis sin PDF';
   epistemicTag: EpistemicTag;
   hook: string;
   coreParagraphs: string[];
@@ -90,6 +108,8 @@ export interface StudyTurnStructured {
   options?: string[];
   zoomNotice?: string;
   citations?: GroundingCitation[];
+  calculations?: CalculationEvidence[];
+  attachmentEvidence?: { sourceId: string; location: string; excerpt?: string };
   userText?: string;
   createdAtIso: string;
 }
@@ -148,9 +168,25 @@ export interface Curriculum {
   debts: ConceptualDebt[];
   loadedPdfIds: string[];
   verificationCitations?: GroundingCitation[];
+  research?: CurriculumResearch;
+  learning?: LearningSession;
   createdAtIso: string;
   updatedAtIso: string;
   isDemo?: boolean;
+}
+
+export type LearningHandoff = 'refresh' | 'blind_exam' | 'continue' | 'cumulative_audit';
+
+export interface LearningSession {
+  mode: 'study' | 'exam' | 'cumulative' | 'complete';
+  handoff?: LearningHandoff;
+  history: { role: 'user' | 'assistant'; text: string }[];
+  studyTurn?: StudyTurnStructured;
+  examTurn?: ExamTurnStructured;
+  deliverable?: string;
+  projectConfirmed?: boolean;
+  files?: { sourceId: string; fileName: string; read: boolean }[];
+  examRound?: number;
 }
 
 export interface DagNodeLayout {

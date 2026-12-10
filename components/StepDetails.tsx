@@ -10,32 +10,18 @@ import type { AtomicBlock, CurriculumUnit, PrimarySource } from '@/lib/types';
 interface StepDetailsProps {
   stepNumber: number;
   totalSteps: number;
-  curriculumTitle: string;
+  getStudyPrompt: () => string;
   unit: CurriculumUnit;
   blocks: AtomicBlock[];
   sources: PrimarySource[];
+  canStudy: boolean;
+  studyLabel: string;
+  onStudy: () => void;
 }
 
-export function StepDetails({ stepNumber, totalSteps, curriculumTitle, unit, blocks, sources }: StepDetailsProps) {
+export function StepDetails({ stepNumber, totalSteps, getStudyPrompt, unit, blocks, sources, canStudy, studyLabel, onStudy }: StepDetailsProps) {
   const { copy, result } = useCopyText();
   const [showSources, setShowSources] = useState(false);
-
-  function copyStudyPrompt() {
-    const topicsText = blocks.map((block, index) => `${index + 1}. ${block.title}: ${block.competencies}`).join('\n');
-    const booksText = sources.map((source) => `- ${source.title} (${source.authorYear})`).join('\n');
-    const prompt = `Quiero estudiar el Paso ${stepNumber} de ${totalSteps} del mapa "${curriculumTitle}":
-Tema principal: ${unit.title}
-Resumen: ${unit.summary}
-
-Temas que debemos cubrir paso a paso:
-${topicsText}
-
-Libros y fuentes de referencia para este paso:
-${booksText}
-
-Explícame el primer tema de forma clara, concreta y con un caso real antes de pasar a la teoría, y cierra cada bloque con un reto breve de 20 segundos.`;
-    void copy(prompt);
-  }
 
   return (
     <section aria-labelledby="selected-step-title" className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
@@ -47,14 +33,12 @@ Explícame el primer tema de forma clara, concreta y con un caso real antes de p
           </h2>
           <p className="mt-1.5 max-w-[75ch] text-sm leading-relaxed text-slate-600 sm:text-base">{unit.summary}</p>
         </div>
-        <button
-          type="button"
-          onClick={copyStudyPrompt}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-        >
-          <BookOpen aria-hidden="true" className="size-4" />
-          Copiar guion de estudio
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {canStudy && <button type="button" onClick={onStudy} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+            <BookOpen aria-hidden="true" className="size-4" /> {studyLabel}
+          </button>}
+          {canStudy && <button type="button" onClick={() => void copy(getStudyPrompt())} className="min-h-10 cursor-pointer rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Copiar guion de estudio</button>}
+        </div>
       </div>
 
       {result === 'copied' && <p role="status" className="text-sm text-emerald-700">Guion copiado. Pégalo en tu asistente de IA.</p>}

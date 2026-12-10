@@ -1,6 +1,7 @@
 import { AI_PROVIDERS, isAiApiKey, isAiProvider, type AiCredential, type AiProvider } from './ai-providers';
 import { extractCitations, formatGeminiError, generateVerifiedMapContent, getGeminiClient, ORCHESTRATOR_MODEL } from './gemini';
 import { generateWithLocalChatGPT, isLocalChatGPTRequest, localChatGPTError } from './local-chatgpt';
+import { evidenceKey, LearningError } from './learning-contract';
 import type { GroundingCitation } from './types';
 
 type PdfPart = { inlineData: { mimeType: string; data: string } };
@@ -68,7 +69,6 @@ function webCitations(sources: WebSource[]): GroundingCitation[] {
     const { protocol } = new URL(url);
     if (protocol !== 'https:' && protocol !== 'http:') continue;
     citations.set(url, { uri: url, title: title || url });
-    if (citations.size >= 8) break;
   }
   return [...citations.values()];
 }
@@ -127,6 +127,22 @@ function verifiedResult(provider: AiProvider, text: string, sources: WebSource[]
     throw new AiRequestError(502, `${AI_PROVIDERS[provider].name} no devolvió una respuesta con fuentes web. Inténtalo de nuevo.`);
   }
   return { text, citations };
+}
+
+async function identifyGeminiSources(citations: GroundingCitation[]) {
+  return Promise.all(citations.map(async citation => {
+    const url = new URL(citation.uri);
+    if (url.origin !== 'https://vertexaisearch.cloud.google.com' || !url.pathname.startsWith('/grounding-api-redirect/')) return citation;
+    try {
+      // Retain Google's attribution link. Resolve only its first hop and never fetch the destination.
+      const location = await fetch(url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(2500) });
+      const target = location.headers.get('location');
+      const canonicalUri = target && evidenceKey(target);
+      return location.status >= 300 && location.status < 400 && canonicalUri ? { ...citation, canonicalUri } : citation;
+    } catch {
+      return citation;
+    }
+  }));
 }
 
 async function generateWithOpenAi(apiKey: string, parts: GroundedPart[], instructions: string): Promise<GroundedResult> {
@@ -213,8 +229,10 @@ export async function generateGroundedContent(
         contents: { parts: input },
         config: { systemInstruction: instructions, tools: [{ googleSearch: {} }] },
       });
-    return { text: response.text ?? '', citations: webCitations(extractCitations(response).map(({ uri, title }) => ({ url: uri, title }))) };
+    const grounded = verifiedResult('gemini', response.text ?? '', extractCitations(response).map(({ uri, title }) => ({ url: uri, title })));
+    return { ...grounded, citations: await identifyGeminiSources(grounded.citations) };
   } catch (error) {
+    if (error instanceof AiRequestError) throw error;
     const { status, message } = formatGeminiError(error);
     throw new AiRequestError(status, message);
   }
@@ -247,6 +265,6 @@ export async function generateForRequest(
 }
 
 export function formatAiError(error: unknown): { status: number; message: string } {
-  if (error instanceof AiRequestError) return { status: error.status, message: error.message };
+  if (error instanceof AiRequestError || error instanceof LearningError) return { status: error.status, message: error.message };
   return { status: 500, message: 'No se pudo completar la solicitud. Inténtalo de nuevo en unos segundos.' };
 }

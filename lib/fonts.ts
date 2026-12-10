@@ -1,19 +1,24 @@
-import { Bricolage_Grotesque, Plus_Jakarta_Sans, IBM_Plex_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 
-export const displayFont = Bricolage_Grotesque({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+export const displayFont = localFont({
+  src: './font-assets/bricolagegrotesque-500-700.woff2',
+  weight: '500 700',
   display: 'swap',
 });
 
-export const bodyFont = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+export const bodyFont = localFont({
+  src: './font-assets/plusjakartasans-400-700.woff2',
+  weight: '400 700',
   display: 'swap',
 });
 
-export const monoFont = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+export const monoFont = localFont({
+  src: [
+    { path: './font-assets/ibmplexmono-400.woff2', weight: '400' },
+    { path: './font-assets/ibmplexmono-500.woff2', weight: '500' },
+    { path: './font-assets/ibmplexmono-600.woff2', weight: '600' },
+  ],
   display: 'swap',
+  fallback: ['Courier New', 'monospace'],
+  adjustFontFallback: false,
 });

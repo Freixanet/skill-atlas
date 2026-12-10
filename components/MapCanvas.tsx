@@ -14,7 +14,7 @@ interface MapCanvasProps {
 }
 
 const NODE_W = 264;
-const NODE_H = 126;
+const NODE_H = 148;
 const COL_GAP = 48;
 const ROW_GAP = 24;
 const PAD_X = 24;
@@ -193,6 +193,7 @@ export function MapCanvas({
               const stepNum = unitOrderMap.get(node.unit.id) ?? 1;
               const paddedNum = String(stepNum).padStart(2, '0');
               const briefDesc = getBriefCardDescription(node.unit);
+              const availability = { validada: 'Validado', en_curso: 'En estudio', desbloqueada: 'Disponible', bloqueada: 'Requiere pasos previos' }[node.availability];
 
               return (
                 <button
@@ -206,6 +207,7 @@ export function MapCanvas({
                   }}
                   aria-pressed={isSelected}
                   aria-label={`${paddedNum}. ${node.unit.title}`}
+                  aria-description={availability}
                   style={{
                     left: pos.x,
                     top: pos.y,
@@ -227,6 +229,7 @@ export function MapCanvas({
                   <p className="text-sm text-slate-600 leading-snug line-clamp-2">
                     {briefDesc}
                   </p>
+                  <span className="text-xs font-medium text-slate-500">{availability}</span>
                 </button>
               );
             })}

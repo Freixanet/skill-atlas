@@ -3,25 +3,25 @@
 import { Info } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
-// Keep the estimate supplied by the map. Only extract an explicitly stated week count.
+// Show the main duration while keeping workload details in the tooltip.
 function splitEstimate(value: string) {
   const text = value.trim();
-  const match = /\b(?:\d+(?:[.,]\d+)?(?:\s*(?:[-–—]|a|y)\s*\d+(?:[.,]\d+)?)?|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s+semanas?\b/i.exec(text);
-  if (!match) return { weeks: '—', details: text };
+  const match = /\b(?:\d+(?:[.,]\d+)?(?:\s*(?:[-–—]|a|y)\s*\d+(?:[.,]\d+)?)?|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s+(?:semanas?|minutos?)\b/i.exec(text);
+  if (!match) return { main: '—', details: text };
 
   const prefix = text.slice(0, match.index).trim();
   const suffix = text.slice(match.index + match[0].length).trim();
   const details = /^(?:entre)?$/i.test(prefix)
     ? suffix.replace(/^[:;,–—-]\s*/, '').replace(/^\(([\s\S]*)\)$/, '$1').replace(/^\.$/, '').trim()
     : text;
-  return { weeks: match[0], details };
+  return { main: match[0], details };
 }
 
 export function EstimateSummary({ duration }: { duration: string }) {
   const id = useId();
   const trigger = useRef<HTMLSpanElement>(null);
   const [offset, setOffset] = useState<number | null>(null);
-  const { weeks, details } = splitEstimate(duration);
+  const { main, details } = splitEstimate(duration);
 
   useEffect(() => {
     if (offset === null) return;
@@ -47,7 +47,7 @@ export function EstimateSummary({ duration }: { duration: string }) {
 
   return (
     <span className="inline-flex items-center gap-1">
-      <span>Estimado: <span className="font-medium text-slate-700">{weeks}</span></span>
+      <span>Estimado: <span className="font-medium text-slate-700">{main}</span></span>
       {details && (
         <span
           ref={trigger}

@@ -9,13 +9,11 @@ import {
   collection,
   query,
   where,
-  limit,
   getDocs,
   setDoc,
-  updateDoc,
+  runTransaction,
   deleteDoc,
   serverTimestamp,
-  orderBy,
   type Timestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -115,9 +113,7 @@ export async function loadUserCurricula(uid: string): Promise<Curriculum[]> {
   try {
     const q = query(
       collection(db, path),
-      where('ownerId', '==', uid),
-      orderBy('updatedAt', 'desc'),
-      limit(30)
+      where('ownerId', '==', uid)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
@@ -127,6 +123,8 @@ export async function loadUserCurricula(uid: string): Promise<Curriculum[]> {
         ownerId: String(data.ownerId ?? uid),
         title: String(data.title ?? 'Sin título'),
         lane: (data.lane ?? 'C') as Curriculum['lane'],
+        level: data.level,
+        estimatedDuration: data.estimatedDuration,
         academicAxis: String(data.academicAxis ?? ''),
         eliteAxis: String(data.eliteAxis ?? ''),
         frontierAxis: String(data.frontierAxis ?? ''),
@@ -142,10 +140,13 @@ export async function loadUserCurricula(uid: string): Promise<Curriculum[]> {
         units: Array.isArray(data.units) ? data.units : [],
         debts: Array.isArray(data.debts) ? data.debts : [],
         loadedPdfIds: Array.isArray(data.loadedPdfIds) ? data.loadedPdfIds : [],
+        verificationCitations: data.verificationCitations,
+        research: data.research,
+        learning: data.learning,
         createdAtIso: timestampToIso(data.createdAt),
-        updatedAtIso: timestampToIso(data.updatedAt),
+        updatedAtIso: typeof data.stateUpdatedAt === 'string' ? data.stateUpdatedAt : timestampToIso(data.updatedAt),
       };
-    });
+    }).sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -154,12 +155,19 @@ export async function loadUserCurricula(uid: string): Promise<Curriculum[]> {
 export async function createCurriculumDoc(curriculum: Curriculum, uid: string): Promise<void> {
   const safeId = curriculum.id.replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 128);
   const path = `curricula/${safeId}`;
-  const clamped = clampCurriculumPayload(curriculum, uid);
+  const clamped = JSON.parse(JSON.stringify(clampCurriculumPayload(curriculum, uid)));
+  const reference = doc(db, 'curricula', safeId);
   try {
-    await setDoc(doc(db, 'curricula', safeId), {
-      ...clamped,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    await runTransaction(db, async transaction => {
+      const previous = await transaction.get(reference);
+      const saved = previous.data()?.stateUpdatedAt;
+      if (typeof saved === 'string' && saved >= curriculum.updatedAtIso) return;
+      transaction.set(reference, {
+        ...clamped,
+        createdAt: previous.data()?.createdAt ?? serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        stateUpdatedAt: curriculum.updatedAtIso,
+      });
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -168,40 +176,9 @@ export async function createCurriculumDoc(curriculum: Curriculum, uid: string): 
 
 export async function updateCurriculumProgressDoc(
   curriculum: Curriculum,
-  uid: string,
-  includeZoomFields = false
+  uid: string
 ): Promise<void> {
-  const safeId = curriculum.id.replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 128);
-  const path = `curricula/${safeId}`;
-  const clamped = clampCurriculumPayload(curriculum, uid);
-  try {
-    if (includeZoomFields) {
-      await updateDoc(doc(db, 'curricula', safeId), {
-        sources: clamped.sources,
-        blocks: clamped.blocks,
-        units: clamped.units,
-        debts: clamped.debts,
-        epistemicBoundaryNote: clamped.epistemicBoundaryNote,
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await updateDoc(doc(db, 'curricula', safeId), {
-        activeUnitId: clamped.activeUnitId,
-        activeBlockId: clamped.activeBlockId,
-        activePlane: clamped.activePlane,
-        turnCount: clamped.turnCount,
-        cumulativeAuditsCompleted: clamped.cumulativeAuditsCompleted,
-        units: clamped.units,
-        blocks: clamped.blocks,
-        debts: clamped.debts,
-        loadedPdfIds: clamped.loadedPdfIds,
-        projectContext: clamped.projectContext,
-        updatedAt: serverTimestamp(),
-      });
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  await createCurriculumDoc(curriculum, uid);
 }
 
 export async function deleteCurriculumDoc(curriculumId: string): Promise<void> {

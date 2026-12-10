@@ -1,227 +1,122 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { extractJsonObject, MAP_GENERATOR_SYSTEM_INSTRUCTION } from '@/lib/gemini';
 import { formatAiError, generateForRequest } from '@/lib/grounded-ai';
-import { auditZeroOrphans, detectInputLane } from '@/lib/curriculum-engine';
-import { isAllowedCoverUrl, lookupBookCoverUrl } from '@/lib/book-covers';
-import type { AtomicBlock, Curriculum, CurriculumUnit, LaneType, PrimarySource } from '@/lib/types';
+import { auditZeroOrphans, detectInputLane, getUnitSources } from '@/lib/curriculum-engine';
+import { LearningError, atomicBlockSchema, dimensionSchema, findingSchema, hasEvidence, hasSourceEvidence, nonempty, primarySourceSchema, unitSchema, validateGraph } from '@/lib/learning-contract';
+import type { Curriculum, GroundingCitation } from '@/lib/types';
 
-interface CreateCurriculumPayload {
-  topic: string;
-  explicitLane?: LaneType;
-  projectContext?: string;
-}
+export const maxDuration = 120;
 
-interface RawAiCurriculum {
-  title: string;
-  lane: LaneType;
-  level?: string;
-  estimatedDuration?: string;
-  academicAxis: string;
-  eliteAxis: string;
-  frontierAxis: string;
-  projectContext: string;
-  epistemicBoundaryNote: string;
-  sources: PrimarySource[];
-  blocks: AtomicBlock[];
-  units: CurriculumUnit[];
+const inputSchema = z.object({
+  topic: nonempty.max(4000), explicitLane: z.enum(['A', 'B', 'C']).optional(), projectContext: nonempty.max(2000).optional(),
+});
+const findingsSchema = z.object({ findings: z.array(findingSchema) });
+const mapSchema = z.object({
+  title: nonempty, level: z.enum(['Fundamentos', 'Intermedio', 'Avanzado']).default('Fundamentos'),
+  estimatedDuration: nonempty.optional(), academicAxis: nonempty.optional(), eliteAxis: nonempty.optional(), frontierAxis: nonempty.optional(),
+  projectContext: nonempty.optional(), epistemicBoundaryNote: nonempty,
+  units: z.array(unitSchema.omit({ status: true, zoomCompleted: true })).min(1),
+  sources: z.array(primarySourceSchema.omit({ coverUrl: true })).min(1),
+  blocks: z.array(atomicBlockSchema.omit({ completedPlanes: true, isZoomInjected: true }).extend({ sourceAnchors: z.array(z.object({ sourceId: nonempty, section: nonempty })).min(1) })).min(1),
+  findings: z.array(findingSchema).optional(), dimensions: z.array(dimensionSchema).optional(),
+});
+const axes = ['academico', 'profesional', 'frontera'];
+const blindSpots = ['destreza', 'contra-canon', 'investigacion', 'comercializacion'];
+
+function checkFindings(findings: z.infer<typeof findingSchema>[], expected: string[], citations: GroundingCitation[]) {
+  if (findings.some(item => !hasEvidence(item.evidenceUrl, citations)) || expected.some(area => !findings.some(item => item.area === area))) {
+    throw new LearningError('La investigación dejó áreas sin una cita de búsqueda identificable. Vuelve a generar el mapa.', 502);
+  }
+  return { findings, citations };
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as CreateCurriculumPayload;
-    const topic = (body.topic ?? '').trim();
+    const request = inputSchema.safeParse(await req.json());
+    if (!request.success) throw new LearningError('Escribe un tema válido para crear el mapa.');
+    const { topic, explicitLane, projectContext } = request.data;
+    const detected = detectInputLane(topic, explicitLane);
+    if (detected.mode !== 'new') throw new LearningError('Usa «Importar Archivo Maestro» para ejecutar un traspaso.');
+    const { lane } = detected;
+    const topicContext = `Petición del estudiante: ${JSON.stringify(topic)}. Proyecto indicado: ${JSON.stringify(projectContext ?? '')}.`;
 
-    if (!topic) {
-      return NextResponse.json(
-        { error: 'Escribe al menos una palabra, concepto o disciplina para iniciar la triangulación Global-First.' },
-        { status: 400 }
-      );
+    const waves: NonNullable<Curriculum['research']>['waves'] = [];
+    if (lane === 'C') {
+      const first = await generateForRequest(req, `${topicContext}
+OLEADA 1. Mapea en inglés las escuelas y ramas relevantes. Busca por separado: academico (syllabi de líderes mundiales, código de curso o una ausencia explícita), profesional (institutos, oficio y certificaciones de referencia) y frontera (papers, estándares y documentación técnica actual). Usa el idioma de la consulta para explicar los hallazgos. No inventes códigos ni uses un ranking genérico como prueba.
+Devuelve JSON {"findings":[{"area":"academico|profesional|frontera","finding":"Hallazgo concreto con institución, obra o código preciso","evidenceUrl":"URL exacta respaldada por una cita de la búsqueda"}]} con las tres áreas.`, MAP_GENERATOR_SYSTEM_INSTRUCTION);
+      const result = findingsSchema.parse(extractJsonObject(first.text));
+      waves.push(checkFindings(result.findings, axes, first.citations));
     }
 
-    const detected = detectInputLane(topic, body.explicitLane);
+    const laneInstruction = lane === 'A'
+      ? 'Carril A. Un microtema de 2–5 minutos. Usa una unidad con un solo bloque para resolverlo en uno o dos turnos.'
+      : lane === 'B'
+        ? 'Carril B. Tema medio de 15–30 minutos. Crea un mapa de 3 a 5 bloques.'
+        : `Carril C. OLEADA 2. Usa la oleada 1 como punto de partida: ${JSON.stringify(waves[0])}.
+Antes de redactar el mapa busca explícitamente en inglés estos cuatro puntos ciegos: destreza (destrezas de base), contra-canon (revisiones y replicaciones), investigacion (captura de evidencia sin sesgo) y comercializacion (presupuesto, precio y operación del oficio). Registra al menos un hallazgo con cita de búsqueda de esta oleada para cada área. Integra todas las ramas pertinentes y deja tantos bloques y fuentes como se necesiten. Un inventario de disciplinas amplias suele tener 30–48 bloques, sin un tope de biblioteca.
+Audita siete dimensiones: 1 fundamentos e historia global con casos; 2 ciencias, lenguajes y estadística adyacentes; 3 industria y estrategia; 4 investigación y validación experimental; 5 ejecución física/presencial y digital; 6 economía unitaria, pricing y negocio; 7 regulación EE. UU./global y UE/local, con códigos vigentes y defensa oral/portafolio. Para cada dimensión lista bloques asociados o explica por qué no aplica. Los prerrequisitos son dependencias reales: coloca primero los fundamentos y permite ramas paralelas donde sea posible.`;
 
-    const laneGuidance =
-      detected.lane === 'A'
-        ? 'Carril A (Micro-tema, 2-5 min): diseña 1 unidad con 2-3 bloques atómicos ultra-enfocados y 2-3 fuentes primarias exactas.'
-        : detected.lane === 'B'
-          ? 'Carril B (Tema medio, 15-30 min): diseña 2-3 unidades en DAG con 5-8 bloques atómicos y 4-6 fuentes primarias exactas.'
-          : 'Carril C (Disciplina u oficio completo): diseña entre 5 y 7 unidades con ramas paralelas reales, 14-20 bloques y 7-12 fuentes primarias exactas. Cubre formación académica, práctica profesional, investigación reciente, prácticas básicas del oficio, evidencia que cuestione suposiciones comunes, observación sin sesgos y aspectos comerciales y regulatorios pertinentes. Distribuye el detalle técnico según la progresión del mapa.';
-
-    const prompt = `El usuario solicita aprender: "${topic}".
-Carril seleccionado: ${detected.lane}. ${laneGuidance}
-${body.projectContext ? `Proyecto real transversal indicado por el usuario: ${body.projectContext}` : ''}
-
-Usa búsqueda web en inglés para verificar planes de estudio reales, certificaciones, investigaciones recientes y notas de replicación empírica.
-
-Punto de partida y lenguaje del mapa:
-- El carril define la amplitud del mapa. El campo level indica el nivel de entrada. Si el usuario no indica un nivel ni conocimientos previos, asume que empieza desde cero y usa «Fundamentos», aunque la disciplina sea amplia o el tema sea especializado. Si pide otro nivel o describe experiencia previa, adapta el punto de partida a lo que indica.
-- En U1, concreta qué hará o entenderá la persona primero. Para un principiante, empieza con una tarea sencilla y representativa. Introduce los conceptos necesarios para realizarla antes de exigirlos en unidades posteriores. Si la petición es específica, explica solo la base necesaria para abordar ese tema.
-- Redacta los títulos del mapa, las unidades y los bloques en español directo. Cada título debe permitir anticipar qué se estudiará, incluso sin leer el resumen. Usa términos técnicos cuando aporten precisión y explícalos con palabras comunes al introducirlos. Reserva las siglas y los nombres en inglés para cuando ayuden a reconocer un término habitual. Revisa que el primer título se entienda sin conocer el tema.
-- Ejemplo para Texas Hold’em desde cero: «Cómo se juega una mano» como primera unidad y «Qué puedes hacer en tu turno» como uno de sus bloques. Explica las acciones con una mano de ejemplo antes de pedir análisis de estrategia.
-
-Devuelve ÚNICAMENTE un bloque JSON válido (envuelto en \`\`\`json ... \`\`\`) con esta estructura exacta:
-{
-  "title": "Nombre claro y breve del tema en español",
-  "lane": "${detected.lane}",
-  "level": "Fundamentos" | "Intermedio" | "Avanzado",
-  "estimatedDuration": "Duración estimada realista, ej: 8 semanas o 12 semanas",
-  "academicAxis": "Universidades Top 1-3 mundial auditadas con códigos reales de asignaturas",
-  "eliteAxis": "Escuelas de oficio, institutos técnicos y certificaciones globales auditadas",
-  "frontierAxis": "Evidencia científica moderna, contra-canon empírico y sistemas State of the Art",
-  "projectContext": "Propuesta concreta de proyecto real transversal para anclar los entregables",
-  "epistemicBoundaryNote": "En 2 líneas: qué separa en esta disciplina la evidencia experimental replicada de la tradición profesional",
-  "sources": [
-    {
-      "id": "L01",
-      "kind": "PDF_CERRADO" | "AUTO_IA",
-      "authorYear": "Autor (Año)",
-      "title": "Título exacto de monografía, paper o código legal",
-      "scopeNote": "Qué bloques respalda",
-      "replicationWarning": "Opcional: advertencia si un clásico fue matizado por evidencia posterior",
-      "unitIds": ["U1"]
+    const result = await generateForRequest(req, `${topicContext}
+${laneInstruction}
+Empieza desde cero si no se indican conocimientos previos. Usa títulos claros en español y explica la terminología técnica inglesa al introducirla. En U1 empieza por una tarea concreta. Para Texas Hold’em desde cero, «Cómo se juega una mano» y «Qué puedes hacer en tu turno» son ejemplos de claridad. Ordena el mapa desde la base hasta lo avanzado. Los primeros conceptos no presuponen vocabulario que aún no se ha enseñado.
+Cada fuente debe ser una obra exacta, un paper, un curso o un artículo legal específico. url identifica la obra y evidenceUrl debe corresponder a una cita real de la búsqueda en esta petición o en la oleada previa. Si el proveedor enlaza a través de un redireccionamiento de búsqueda, evidenceUrl conserva esa cita y url contiene la página exacta de la obra. Anota revisiones empíricas cuando apliquen. En cada bloque incluye la sección o el capítulo de cada fuente usada. Ofrece hasta cuatro PDFs cerrados de cada unidad cuando sean necesarios y distribuye los demás entre las unidades a las que correspondan. No uses portales genéricos, referencias de relleno ni IDs de otro bloque.
+Devuelve únicamente JSON válido con esta estructura. Omite campos opcionales vacíos. Los identificadores y referencias de ejemplo se sustituyen por los reales:
+{"title":"Tema", "level":"Fundamentos", "estimatedDuration":"12 semanas", "academicAxis":"Evidencia académica", "eliteAxis":"Evidencia profesional", "frontierAxis":"Frontera y contra-canon", "projectContext":"Caso práctico realizable", "epistemicBoundaryNote":"Límite entre evidencia replicada y tradición profesional",
+"sources":[{"id":"L01","kind":"AUTO_IA","authorYear":"Autor (Año)","title":"Título exacto","url":"URL exacta de la obra","evidenceUrl":"Cita de búsqueda","scopeNote":"Qué secciones respaldan qué bloques","unitIds":["U1"]}],
+"blocks":[{"id":"B01","title":"Una acción concreta","competencies":"Qué podrá demostrar","axis":"Académico","unitId":"U1","sourceIds":["L01"],"sourceAnchors":[{"sourceId":"L01","section":"Capítulo, artículo o sección exactos"}]}],
+"units":[{"id":"U1","title":"Qué aprenderás primero","summary":"Qué podrás hacer","shortSummary":"Detalle breve del paso","blockIds":["B01"],"prerequisites":[],"deliverable":"Producto verificable en el proyecto"}],
+"findings":[{"area":"destreza","finding":"Hallazgo de oleada 2","evidenceUrl":"Cita de esta oleada"}],
+"dimensions":[{"dimension":1,"blockIds":["B01"]}]}
+Los campos findings y dimensions son obligatorios en Carril C y se omiten en A/B. Una dimensión que no aplica usa blockIds vacío y reason concreto. Los estados de progreso los asigna la aplicación.`, MAP_GENERATOR_SYSTEM_INSTRUCTION);
+    const parsed = mapSchema.parse(extractJsonObject(result.text));
+    const citations = [...new Map([...waves.flatMap(wave => wave.citations), ...result.citations].map(citation => [citation.uri, citation])).values()];
+    const units: Curriculum['units'] = parsed.units.map((unit, index) => ({ ...unit, status: index === 0 ? 'en_curso' : 'pendiente' }));
+    const blocks: Curriculum['blocks'] = parsed.blocks.map(block => ({ ...block, completedPlanes: [] }));
+    const sources = parsed.sources;
+    validateGraph({ units, blocks, sources });
+    if (units[0].prerequisites.length) throw new LearningError('La primera unidad debe poder iniciarse sin prerrequisitos.', 502);
+    if ((lane === 'A' && (units.length !== 1 || blocks.length !== 1)) || (lane === 'B' && (blocks.length < 3 || blocks.length > 5))) {
+      throw new LearningError('El proveedor devolvió un alcance diferente al del tema solicitado.', 502);
     }
-  ],
-  "blocks": [
-    {
-      "id": "B01",
-      "title": "Título breve que nombre lo que se aprende o practica",
-      "competencies": "Describe una acción observable y el contexto necesario para realizarla",
-      "sourceIds": ["L01"],
-      "axis": "Académico" | "Élite Profesional" | "Frontera",
-      "unitId": "U1",
-      "completedPlanes": []
+    if (sources.some(source => !hasSourceEvidence(source, citations))) {
+      throw new LearningError('El mapa contiene una fuente sin una obra concreta o sin evidencia de la búsqueda.', 502);
     }
-  ],
-  "units": [
-    {
-      "id": "U1",
-      "title": "Título claro de la unidad centrado en lo que se aprende",
-      "summary": "Qué podrás hacer o explicar al terminar, en 1-2 frases",
-      "shortSummary": "Resumen de 4-7 palabras (máximo 52 caracteres) que añade un detalle concreto al título",
-      "blockIds": ["B01", "B02"],
-      "prerequisites": [],
-      "deliverable": "Una práctica o resultado concreto que permita comprobar lo aprendido",
-      "status": "en_curso"
+    if (blocks.some(block => block.sourceIds.some(id => !block.sourceAnchors?.some(anchor => anchor.sourceId === id)))) {
+      throw new LearningError('Hay bloques sin una sección verificable de su fuente primaria.', 502);
     }
-  ]
-}
-
-REGLAS CRÍTICAS DEL JSON:
-- La unidad U1 debe tener "status": "en_curso" y "prerequisites": []. El resto "status": "pendiente".
-- En Carril C, incluye al menos una bifurcación paralela real en el DAG (por ejemplo U2 y U3 dependiendo solo de U1, convergiendo en U4).
-- CERO bloques huérfanos: cada "sourceIds" en "blocks" debe corresponder a un "id" existente en "sources".
-- Máximo 2-4 fuentes PDF_CERRADO por unidad; todo estándar abierto, paper público o ley va como AUTO_IA.`;
-
-    const { text, citations } = await generateForRequest(
-      req,
-      prompt,
-      MAP_GENERATOR_SYSTEM_INSTRUCTION
-    );
-
-    const parsed = extractJsonObject<RawAiCurriculum>(text);
-
-    // Defensive normalization & zero-orphan repair + real book cover enrichment
-    const rawSources: PrimarySource[] = (parsed.sources ?? []).map((s, idx) => ({
-      id: s.id || `L${String(idx + 1).padStart(2, '0')}`,
-      kind: s.kind === 'PDF_CERRADO' ? 'PDF_CERRADO' : 'AUTO_IA',
-      authorYear: s.authorYear || 'Referencia primaria',
-      title: s.title || 'Fuente canónica',
-      scopeNote: s.scopeNote || 'Respalda bloques clave de la disciplina.',
-      replicationWarning: s.replicationWarning || undefined,
-      unitIds: Array.isArray(s.unitIds) ? s.unitIds : ['U1'],
-      url: s.url || undefined,
-      coverUrl: isAllowedCoverUrl(s.coverUrl) ? s.coverUrl : undefined,
-    }));
-
-    const sources: PrimarySource[] = await Promise.all(
-      rawSources.map(async (s) => {
-        if (s.coverUrl) return s;
-        const resolved = await lookupBookCoverUrl(s.title, s.authorYear);
-        return resolved ? { ...s, coverUrl: resolved } : s;
-      })
-    );
-
-    const units: CurriculumUnit[] = (parsed.units ?? []).map((u, idx) => ({
-      id: u.id || `U${idx + 1}`,
-      title: u.title || `Unidad ${idx + 1}`,
-      summary: u.summary || 'Unidad estructurada del programa.',
-      shortSummary: u.shortSummary?.trim() || undefined,
-      blockIds: Array.isArray(u.blockIds) ? u.blockIds : [],
-      prerequisites: idx === 0 ? [] : Array.isArray(u.prerequisites) ? u.prerequisites : ['U1'],
-      deliverable: u.deliverable || 'Entregable verificable aplicado al proyecto transversal.',
-      status: idx === 0 ? 'en_curso' : 'pendiente',
-    }));
-
-    const validSourceIds = new Set(sources.map((s) => s.id));
-    const fallbackSourceId = sources[0]?.id ?? 'L01';
-    const blocks: AtomicBlock[] = (parsed.blocks ?? []).map((b, idx) => {
-      const cleanedSources = (b.sourceIds ?? []).filter((sid) => validSourceIds.has(sid));
-      return {
-        id: b.id || `B${String(idx + 1).padStart(2, '0')}`,
-        title: b.title || `Bloque ${idx + 1}`,
-        competencies: b.competencies || '',
-        sourceIds: cleanedSources.length > 0 ? cleanedSources : [fallbackSourceId],
-        axis: b.axis === 'Frontera' || b.axis === 'Élite Profesional' ? b.axis : 'Académico',
-        unitId: b.unitId || units[0]?.id || 'U1',
-        completedPlanes: [],
-      };
-    });
-
-    // Ensure unit.blockIds are synced with blocks
-    for (const u of units) {
-      if (u.blockIds.length === 0) {
-        u.blockIds = blocks.filter((b) => b.unitId === u.id).map((b) => b.id);
+    const referenced = new Set(blocks.flatMap(block => block.sourceIds));
+    if (sources.some(source => !referenced.has(source.id))) throw new LearningError('Hay fuentes que no respaldan ningún bloque del mapa.', 502);
+    if (units.some(unit => getUnitSources(unit.id, sources, blocks).closedPdfs.length > 4)) {
+      throw new LearningError('Distribuye los PDFs cerrados entre las unidades a las que correspondan.', 502);
+    }
+    let research: Curriculum['research'];
+    if (lane === 'C') {
+      if (![parsed.academicAxis, parsed.eliteAxis, parsed.frontierAxis].every(Boolean)) throw new LearningError('Faltan los tres ejes documentados.', 502);
+      if (!projectContext && !parsed.projectContext) throw new LearningError('Falta el proyecto que conecta las actividades del mapa.', 502);
+      waves.push(checkFindings(parsed.findings ?? [], blindSpots, result.citations));
+      const dimensions = parsed.dimensions ?? [];
+      if (dimensions.length !== 7 || new Set(dimensions.map(entry => entry.dimension)).size !== 7 || dimensions.some(entry =>
+        (!entry.blockIds.length && !entry.reason) || entry.blockIds.some(id => !blocks.some(block => block.id === id)))) {
+        throw new LearningError('Falta la auditoría de las siete dimensiones del mapa.', 502);
       }
+      research = { waves, dimensions };
     }
-
-    const orphanCheck = auditZeroOrphans(blocks, sources);
     const now = new Date().toISOString();
-
-    const defaultDuration =
-      detected.lane === 'A'
-        ? '1 semana'
-        : detected.lane === 'B'
-          ? '4 semanas'
-          : `${Math.max(6, units.length * 2)} semanas`;
-
     const curriculum: Curriculum = {
-      id: `curr_${Date.now().toString(36)}`,
-      ownerId: 'local-user',
-      title: parsed.title || topic,
-      lane: detected.lane,
-      level: parsed.level?.trim() || 'Fundamentos',
-      estimatedDuration: parsed.estimatedDuration?.trim() || defaultDuration,
-      academicAxis: parsed.academicAxis || 'Auditado vía búsqueda web Global-First',
-      eliteAxis: parsed.eliteAxis || 'Auditado vía estándares profesionales globales',
-      frontierAxis: parsed.frontierAxis || 'Auditado vía literatura State of the Art',
-      projectContext:
-        body.projectContext?.trim() ||
-        parsed.projectContext ||
-        'Pendiente de fijar en el micro-reto de U1 - B01.',
-      epistemicBoundaryNote:
-        parsed.epistemicBoundaryNote ||
-        'Separa las demostraciones formales y resultados replicados de las heurísticas operativas del oficio.',
-      activeUnitId: units[0]?.id || 'U1',
-      activeBlockId: units[0]?.blockIds[0] || blocks[0]?.id || 'B01',
-      activePlane: 1,
-      turnCount: 0,
-      cumulativeAuditsCompleted: 0,
-      sources,
-      blocks,
-      units,
-      debts: [],
-      loadedPdfIds: [],
-      verificationCitations: citations,
-      createdAtIso: now,
-      updatedAtIso: now,
+      id: `curr_${crypto.randomUUID()}`, ownerId: 'local-user', title: parsed.title, lane, level: parsed.level,
+      estimatedDuration: lane === 'A' ? '2–5 minutos' : lane === 'B' ? '15–30 minutos' : parsed.estimatedDuration ?? `${Math.max(6, units.length * 2)} semanas`,
+      academicAxis: parsed.academicAxis ?? '', eliteAxis: parsed.eliteAxis ?? '', frontierAxis: parsed.frontierAxis ?? '',
+      projectContext: projectContext ?? parsed.projectContext ?? '', epistemicBoundaryNote: parsed.epistemicBoundaryNote,
+      activeUnitId: units[0].id, activeBlockId: units[0].blockIds[0], activePlane: 1, turnCount: 0, cumulativeAuditsCompleted: 0,
+      units, blocks, sources, debts: [], loadedPdfIds: [], verificationCitations: citations, research,
+      createdAtIso: now, updatedAtIso: now,
     };
-
-    return NextResponse.json({
-      curriculum,
-      citations,
-      orphanCheck,
-    });
+    return NextResponse.json({ curriculum, citations, orphanCheck: auditZeroOrphans(blocks, sources) });
   } catch (error) {
+    if (error instanceof z.ZodError) return NextResponse.json({ error: 'El modelo devolvió un mapa o una investigación incompletos. Inténtalo de nuevo.' }, { status: 502 });
+    if (error instanceof SyntaxError) return NextResponse.json({ error: 'La solicitud o la respuesta del modelo no tenía un formato válido.' }, { status: 400 });
     const formatted = formatAiError(error);
     return NextResponse.json({ error: formatted.message }, { status: formatted.status });
   }

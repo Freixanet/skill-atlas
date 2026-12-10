@@ -59,24 +59,30 @@
         },
         "sources": {
           "type": "array",
-          "description": "Primary library sources [L01..LN], max 80 entries"
+          "description": "Primary library sources [L01..LN], preserved without truncation"
         },
         "blocks": {
           "type": "array",
-          "description": "Atomic curriculum blocks [B01..BN], max 80 entries"
+          "description": "Atomic curriculum blocks [B01..BN]"
         },
         "units": {
           "type": "array",
-          "description": "DAG learning units [U1..UM], max 30 entries"
+          "description": "DAG learning units [U1..UM]"
         },
         "debts": {
           "type": "array",
-          "description": "Pending conceptual debts or temporary simplifications, max 40 entries"
+          "description": "Conceptual debts and temporary simplifications"
         },
         "loadedPdfIds": {
           "type": "array",
-          "description": "Source IDs currently marked as attached in literal mode, max 40 entries"
+          "description": "Sources actually consulted in the current turn"
         },
+        "level": { "type": "string" },
+        "estimatedDuration": { "type": "string" },
+        "verificationCitations": { "type": "array" },
+        "research": { "type": "object" },
+        "learning": { "type": "object", "description": "Mode, exact session cursor metadata, evidence and examination state. Attachment bytes are excluded." },
+        "stateUpdatedAt": { "type": "string", "format": "date-time" },
         "createdAt": {
           "type": "string",
           "format": "date-time"

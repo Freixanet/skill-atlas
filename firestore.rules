@@ -31,12 +31,12 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
-    function isValidListOfMaps(val, maxLen) {
-      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is map);
+    function isValidListOfMaps(val) {
+      return val is list && (val.size() == 0 || val[0] is map);
     }
 
-    function isValidListOfStrings(val, maxLen) {
-      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string);
+    function isValidListOfStrings(val) {
+      return val is list && (val.size() == 0 || val[0] is string);
     }
 
     // --- Entity Validation Blueprints ---
@@ -53,7 +53,7 @@ service cloud.firestore {
           'projectContext', 'epistemicBoundaryNote', 'activeUnitId', 'activeBlockId',
           'activePlane', 'turnCount', 'cumulativeAuditsCompleted',
           'sources', 'blocks', 'units', 'debts', 'loadedPdfIds',
-          'createdAt', 'updatedAt'
+          'createdAt', 'updatedAt', 'stateUpdatedAt', 'level', 'estimatedDuration', 'verificationCitations', 'research', 'learning'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -69,11 +69,17 @@ service cloud.firestore {
         && data.activePlane is int && data.activePlane >= 1 && data.activePlane <= 4
         && data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 500
         && data.cumulativeAuditsCompleted is int && data.cumulativeAuditsCompleted >= 0 && data.cumulativeAuditsCompleted <= 100
-        && isValidListOfMaps(data.sources, 80)
-        && isValidListOfMaps(data.blocks, 80)
-        && isValidListOfMaps(data.units, 30)
-        && isValidListOfMaps(data.debts, 40)
-        && isValidListOfStrings(data.loadedPdfIds, 40)
+        && isValidListOfMaps(data.sources)
+        && isValidListOfMaps(data.blocks)
+        && isValidListOfMaps(data.units)
+        && isValidListOfMaps(data.debts)
+        && isValidListOfStrings(data.loadedPdfIds)
+        && (!('stateUpdatedAt' in data) || isValidString(data.stateUpdatedAt, 20, 32))
+        && (!('level' in data) || isValidString(data.level, 1, 120))
+        && (!('estimatedDuration' in data) || isValidString(data.estimatedDuration, 1, 300))
+        && (!('verificationCitations' in data) || isValidListOfMaps(data.verificationCitations))
+        && (!('research' in data) || data.research is map)
+        && (!('learning' in data) || data.learning is map)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -107,7 +113,7 @@ service cloud.firestore {
     match /curricula/{curriculumId} {
       allow get: if isSignedIn()
         && isValidId(curriculumId)
-        && existing().ownerId == request.auth.uid;
+        && (!exists(/databases/$(database)/documents/curricula/$(curriculumId)) || existing().ownerId == request.auth.uid);
 
       allow list: if isSignedIn()
         && existing().ownerId == request.auth.uid;
@@ -125,19 +131,11 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          // Action 1: Study / exam progress & session state update
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'activeUnitId', 'activeBlockId', 'activePlane', 'turnCount',
-            'cumulativeAuditsCompleted', 'units', 'blocks', 'debts',
-            'loadedPdfIds', 'projectContext', 'updatedAt'
-          ])
-          ||
-          // Action 2: Zoom micro-curricular auto-healing (adds blocks/sources/units)
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'sources', 'blocks', 'units', 'debts', 'epistemicBoundaryNote', 'updatedAt'
-          ])
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'activeUnitId', 'activeBlockId', 'activePlane', 'turnCount', 'cumulativeAuditsCompleted',
+          'sources', 'units', 'blocks', 'debts', 'loadedPdfIds', 'projectContext', 'epistemicBoundaryNote',
+          'updatedAt', 'stateUpdatedAt', 'level', 'estimatedDuration', 'verificationCitations', 'research', 'learning'
+        ]);
 
       allow delete: if isVerifiedUser()
         && isValidId(curriculumId)

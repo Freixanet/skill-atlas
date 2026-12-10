@@ -1,3 +1,4 @@
+import { readCurriculum, validateGraph } from './learning-contract';
 import type {
   AtomicBlock,
   Curriculum,
@@ -163,18 +164,18 @@ export function computeDagLayout(
     group.forEach((unit, rowIdx) => {
       const prereqsSatisfied = unit.prerequisites.every((pid) => {
         const p = unitMap.get(pid);
-        return !p || p.status === 'validada';
+        return p?.status === 'validada';
       });
 
       let availability: DagAvailability;
       if (unit.status === 'validada') {
         availability = 'validada';
+      } else if (!prereqsSatisfied) {
+        availability = 'bloqueada';
       } else if (unit.status === 'en_curso') {
         availability = 'en_curso';
-      } else if (prereqsSatisfied) {
-        availability = 'desbloqueada';
       } else {
-        availability = 'bloqueada';
+        availability = 'desbloqueada';
       }
 
       const unitSources = getUnitSources(unit.id, sources, blocks);
@@ -195,11 +196,7 @@ export function computeDagLayout(
   }
 
   const validatedCount = units.filter((u) => u.status === 'validada').length;
-  const requiredAuditsByNow = Math.floor(validatedCount / 3);
-  const allValidated = units.length > 0 && validatedCount === units.length;
-  const cumulativeAuditDue =
-    (requiredAuditsByNow > cumulativeAuditsCompleted) ||
-    (allValidated && cumulativeAuditsCompleted < Math.max(1, requiredAuditsByNow));
+  const cumulativeAuditDue = requiredCumulativeAudits(validatedCount, units.length) > cumulativeAuditsCompleted;
   const nextCumulativeGateAt = Math.min(units.length, (cumulativeAuditsCompleted + 1) * 3);
 
   return {
@@ -212,6 +209,10 @@ export function computeDagLayout(
     nextCumulativeGateAt,
     cumulativeAuditDue,
   };
+}
+
+export function requiredCumulativeAudits(validated: number, total: number) {
+  return validated === total ? Math.ceil(total / 3) : Math.floor(validated / 3);
 }
 
 /**
@@ -302,7 +303,7 @@ export function evaluateSessionGates(curriculum: Curriculum): SessionGatesState 
 export function generateMasterMarkdown(curriculum: Curriculum): string {
   const validatedUnits = curriculum.units.filter((u) => u.status === 'validada').length;
   const completedBlocks = curriculum.blocks.filter((b) => b.completedPlanes.length >= 4).length;
-  const totalAudits = Math.max(1, Math.floor(curriculum.units.length / 3));
+  const totalAudits = curriculum.lane === 'A' ? 0 : Math.ceil(curriculum.units.length / 3);
 
   const lines: string[] = [
     `# Archivo Maestro: ${curriculum.title}`,
@@ -323,7 +324,7 @@ export function generateMasterMarkdown(curriculum: Curriculum): string {
         ? `[PDF CERRADO — Adjuntar en ${s.unitIds.join(', ') || 'sesión'}]`
         : '[AUTO-IA — Web / Dominio Público / Ley]';
     const warning = s.replicationWarning ? ` | Nota empírica: ${s.replicationWarning}` : '';
-    lines.push(`- [${s.id}] ${triageLabel} ${s.authorYear} - ${s.title}: ${s.scopeNote}${warning}`);
+    lines.push(`- [${s.id}] ${triageLabel} ${s.authorYear} - ${s.title}: ${s.scopeNote}${warning}${s.url ? ` | Obra: ${s.url}` : ''}`);
   }
 
   lines.push('', '## Inventario Atómico Completo (Sin Recortes)', '');
@@ -369,6 +370,12 @@ export function generateMasterMarkdown(curriculum: Curriculum): string {
     );
   }
 
+  lines.push('', `- Turnos del estudio activo: ${curriculum.turnCount}.`);
+  if (curriculum.epistemicBoundaryNote) lines.push('', `- Límite epistémico: ${curriculum.epistemicBoundaryNote}`);
+  const snapshot = new TextEncoder().encode(JSON.stringify(curriculum));
+  const binary = Array.from(snapshot, byte => String.fromCharCode(byte)).join('');
+  lines.push('', `<!-- skill-atlas-state-v1\n${btoa(binary)}\n-->`);
+
   return lines.join('\n');
 }
 
@@ -385,7 +392,16 @@ export function generateHandoffPrompt(
   const unitId = targetUnitId || curriculum.activeUnitId || curriculum.units[0]?.id || 'U1';
   const unit = curriculum.units.find((u) => u.id === unitId);
   const { closedPdfs, autoAi } = getUnitSources(unitId, curriculum.sources, curriculum.blocks);
-  const masterMd = generateMasterMarkdown(curriculum);
+  const mode = kind === 'blind_exam' ? 'exam' : kind === 'cumulative_audit' ? 'cumulative' : 'study';
+  const sameUnit = unitId === curriculum.activeUnitId;
+  const handoffState: Curriculum = {
+    ...curriculum,
+    activeUnitId: unitId,
+    activeBlockId: sameUnit ? curriculum.activeBlockId : unit?.blockIds[0] ?? curriculum.activeBlockId,
+    activePlane: sameUnit ? curriculum.activePlane : 1,
+    learning: { mode, handoff: kind, history: [], projectConfirmed: curriculum.learning?.projectConfirmed },
+  };
+  const masterMd = generateMasterMarkdown(handoffState);
 
   const closedList =
     closedPdfs.length > 0
@@ -415,7 +431,8 @@ MI ENTREGABLE DE ${unitId} (${unit?.deliverable ?? 'Entregable externo'}):
   }
 
   if (kind === 'cumulative_audit') {
-    const validatedIds = curriculum.units.filter((u) => u.status === 'validada').map((u) => u.id);
+    const validated = curriculum.units.filter((u) => u.status === 'validada');
+    const validatedIds = validated.map(u => u.id);
     const rangeLabel = validatedIds.length > 0 ? `${validatedIds[0]}-${validatedIds[validatedIds.length - 1]}` : 'U1-U3';
     return `@aprendizaje-sin-huecos
 [AUTOPILOTO: EXAMEN ACUMULATIVO Y AUDITORÍA DE UNIDADES ${rangeLabel}]
@@ -424,7 +441,14 @@ Actúa en Modo Corte de Retención y Auditoría Global-First en frío.
 2. Contrasta mediante búsqueda web en inglés lo validado frente a programas y exámenes actuales del Eje 1 (Académico) y Eje 2 (Élite Profesional).
 3. Entrega diagnóstico en tres bloques: Dominio equivalente a la élite global, Nivel solo operativo (teoría por reforzar) y Horas de vuelo / práctica externa pendiente.
 
-${masterMd}`;
+${masterMd}
+
+ARCHIVOS CERRADOS DE LAS UNIDADES EVALUADAS A ARRASTRAR A ESTE CHAT:
+${validated.map(candidate => {
+    const files = getUnitSources(candidate.id, curriculum.sources, curriculum.blocks).closedPdfs;
+    return `- ${candidate.id}: ${files.map(source => `[${source.id}] ${source.authorYear} - ${source.title}`).join('; ') || 'Ninguno'}.`;
+  }).join('\n')}
+- Las fuentes abiertas se verifican en vivo.`;
   }
 
   const headerTag =
@@ -454,6 +478,16 @@ export function parseMasterMarkdown(
   const md = rawMd.trim();
   if (!md) {
     return { ok: false, error: 'El Archivo Maestro está vacío. Pega un documento Markdown válido.' };
+  }
+  if (md.includes('<!-- skill-atlas-state-v1')) {
+    try {
+      const encoded = md.match(/<!-- skill-atlas-state-v1\s+([A-Za-z0-9+/=]+)\s+-->/)?.[1];
+      if (!encoded) return { ok: false, error: 'El estado del Archivo Maestro está incompleto.' };
+      const content = new TextDecoder().decode(Uint8Array.from(atob(encoded), character => character.charCodeAt(0)));
+      return { ok: true, curriculum: { ...readCurriculum(JSON.parse(content)), ownerId } };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'El estado del Archivo Maestro no es válido.' };
+    }
   }
 
   const titleMatch = md.match(/^#\s+Archivo Maestro:\s*(.+)$/m) || md.match(/^#\s+(.+)$/m);
@@ -542,7 +576,7 @@ export function parseMasterMarkdown(
       id,
       title: bMatch[2].trim(),
       competencies: desc,
-      sourceIds: referencedSources.length > 0 ? Array.from(new Set(referencedSources)) : sources[0] ? [sources[0].id] : [],
+      sourceIds: Array.from(new Set(referencedSources)),
       axis: desc.toLowerCase().includes('frontera') ? 'Frontera' : 'Académico',
       unitId: owningUnit,
       completedPlanes: isCompleted ? [1, 2, 3, 4] : [],
@@ -555,6 +589,11 @@ export function parseMasterMarkdown(
       error: 'No se detectaron unidades en formato "1. U1 - Título [Cubre: B01...] | Prerrequisitos: ... | Entregable externo: ... | Estado: pendiente".',
     };
   }
+  try {
+    validateGraph({ units, blocks, sources });
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'El grafo del Archivo Maestro no es válido.' };
+  }
 
   // Ensure unitIds on sources match block references
   for (const b of blocks) {
@@ -566,11 +605,20 @@ export function parseMasterMarkdown(
     }
   }
 
+  const cursor = md.match(/Bloque activo actual:\s*(U\d+)\s*-\s*(B\d+)\s*(?:\(Plano ([1-4]))?/i);
   const activeUnit =
+    units.find(u => u.id === cursor?.[1] && u.blockIds.includes(cursor[2])) ||
     units.find((u) => u.status === 'en_curso') ||
     units.find((u) => u.status === 'pendiente') ||
     units[0];
-  const activeBlockId = activeUnit.blockIds[0] || blocks[0]?.id || 'B01';
+  const activeBlockId = activeUnit.blockIds.find(id => id === cursor?.[2]) ?? activeUnit.blockIds[0];
+  const activePlane = (cursor?.[2] === activeBlockId ? Number(cursor?.[3] ?? 1) : 1) as PlaneNumber;
+  const listedFiles = md.match(/Archivos literales cargados en sesi[oó]n:\s*([^\n]+)/i)?.[1] ?? '';
+  const loadedPdfIds = [...new Set(listedFiles.match(/\bL\d+\b/g) ?? [])].filter(id => sources.some(s => s.id === id));
+  const debtText = md.match(/Deudas o simplificaciones pendientes:\s*([^\n]+)/i)?.[1] ?? '';
+  const debts = [...debtText.matchAll(/([^;]+?)\s*\((B\d+)\s*→\s*([^)]+)\)/g)].filter(entry => blocks.some(b => b.id === entry[2])).map((entry, index) => ({
+    id: `D${index + 1}`, description: entry[1].trim(), blockId: entry[2], targetResolution: entry[3].trim(), resolved: false,
+  }));
   const now = new Date().toISOString();
 
   return {
@@ -588,14 +636,14 @@ export function parseMasterMarkdown(
         'Importado desde Archivo Maestro Markdown. Verifica las fuentes primarias antes de iniciar la unidad activa.',
       activeUnitId: activeUnit.id,
       activeBlockId,
-      activePlane: 1,
-      turnCount: 0,
-      cumulativeAuditsCompleted: 0,
+      activePlane,
+      turnCount: Number(md.match(/Turnos del estudio activo:\s*(\d+)/)?.[1] ?? 0),
+      cumulativeAuditsCompleted: Number(md.match(/(\d+)\/\d+ cortes acumulativos/)?.[1] ?? 0),
       sources,
       blocks,
       units,
-      debts: [],
-      loadedPdfIds: [],
+      debts,
+      loadedPdfIds,
       createdAtIso: now,
       updatedAtIso: now,
     },
@@ -620,11 +668,16 @@ export function clampCurriculumPayload(c: Curriculum, ownerId: string) {
     activePlane: Math.min(4, Math.max(1, Math.round(c.activePlane))) as PlaneNumber,
     turnCount: Math.min(500, Math.max(0, Math.round(c.turnCount))),
     cumulativeAuditsCompleted: Math.min(100, Math.max(0, Math.round(c.cumulativeAuditsCompleted))),
-    sources: c.sources.slice(0, 80),
-    blocks: c.blocks.slice(0, 80),
-    units: c.units.slice(0, 30),
-    debts: c.debts.slice(0, 40),
-    loadedPdfIds: c.loadedPdfIds.slice(0, 40),
+    sources: c.sources,
+    blocks: c.blocks,
+    units: c.units,
+    debts: c.debts,
+    loadedPdfIds: c.loadedPdfIds,
+    ...(c.level ? { level: c.level } : {}),
+    ...(c.estimatedDuration ? { estimatedDuration: c.estimatedDuration } : {}),
+    ...(c.verificationCitations ? { verificationCitations: c.verificationCitations } : {}),
+    ...(c.research ? { research: c.research } : {}),
+    ...(c.learning ? { learning: c.learning } : {}),
   };
 }
 

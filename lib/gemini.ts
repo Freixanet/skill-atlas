@@ -159,7 +159,7 @@ export function extractCitations(response: GenerateContentResponse): GroundingCi
       });
     }
   }
-  return citations.slice(0, 8);
+  return citations;
 }
 
 /**
