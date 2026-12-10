@@ -106,7 +106,7 @@ Los campos findings y dimensions son obligatorios en Carril C y se omiten en A/B
     const now = new Date().toISOString();
     const curriculum: Curriculum = {
       id: `curr_${crypto.randomUUID()}`, ownerId: 'local-user', title: parsed.title, lane, level: parsed.level,
-      estimatedDuration: lane === 'A' ? '2–5 minutos' : lane === 'B' ? '15–30 minutos' : parsed.estimatedDuration ?? `${Math.max(6, units.length * 2)} semanas`,
+      estimatedDuration: lane === 'A' ? '2–5 minutos' : lane === 'B' ? '15–30 minutos' : parsed.estimatedDuration,
       academicAxis: parsed.academicAxis ?? '', eliteAxis: parsed.eliteAxis ?? '', frontierAxis: parsed.frontierAxis ?? '',
       projectContext: projectContext ?? parsed.projectContext ?? '', epistemicBoundaryNote: parsed.epistemicBoundaryNote,
       activeUnitId: units[0].id, activeBlockId: units[0].blockIds[0], activePlane: 1, turnCount: 0, cumulativeAuditsCompleted: 0,

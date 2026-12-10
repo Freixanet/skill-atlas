@@ -74,7 +74,8 @@ export function isAllowedCoverUrl(url: string | undefined | null): url is string
  */
 export function pickCoverIdFromOpenLibraryDocs(
   docs: OpenLibraryDoc[] | undefined,
-  expectedSurname: string
+  expectedSurname: string,
+  expectedTitle?: string
 ): number | null {
   if (!Array.isArray(docs) || docs.length === 0) return null;
 
@@ -84,15 +85,14 @@ export function pickCoverIdFromOpenLibraryDocs(
   if (lowerSurname.length >= 3) {
     const authorMatch = docs.find((doc) => {
       if (typeof doc.cover_i !== 'number' || doc.cover_i <= 0) return false;
+      if (expectedTitle && cleanBookTitle(doc.title ?? '').toLowerCase() !== expectedTitle.toLowerCase()) return false;
       const authors = (doc.author_name ?? []).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       return authors.includes(lowerSurname);
     });
     if (authorMatch?.cover_i) return authorMatch.cover_i;
   }
 
-  // Fallback to first doc with a valid cover_i
-  const anyWithCover = docs.find((doc) => typeof doc.cover_i === 'number' && doc.cover_i > 0);
-  return anyWithCover?.cover_i ?? null;
+  return null;
 }
 
 export function buildOpenLibraryCoverUrl(coverId: number, size: 'M' | 'L' = 'M'): string {
@@ -114,7 +114,7 @@ async function queryOpenLibrary(params: URLSearchParams, expectedSurname: string
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { docs?: OpenLibraryDoc[] };
-    const coverId = pickCoverIdFromOpenLibraryDocs(data.docs, expectedSurname);
+    const coverId = pickCoverIdFromOpenLibraryDocs(data.docs, expectedSurname, params.get('title') ?? undefined);
     if (!coverId) return null;
     const url = buildOpenLibraryCoverUrl(coverId, 'M');
     return isAllowedCoverUrl(url) ? url : null;
@@ -149,21 +149,7 @@ export async function lookupBookCoverUrl(title: string, authorYear = ''): Promis
     p1.set('author', surname);
   }
 
-  let coverUrl = await queryOpenLibrary(p1, surname);
-
-  // Pass 2: Shorter main title (before colon) + surname via general query `q`
-  if (!coverUrl) {
-    const mainTitle = cleanedTitle.split(':')[0]?.trim() || cleanedTitle;
-    const q = [mainTitle, surname].filter(Boolean).join(' ').trim();
-    if (q.length >= 4) {
-      const p2 = new URLSearchParams({
-        q,
-        limit: '5',
-        fields: 'title,author_name,cover_i',
-      });
-      coverUrl = await queryOpenLibrary(p2, surname);
-    }
-  }
+  const coverUrl = await queryOpenLibrary(p1, surname);
 
   // Cap cache size to avoid unbounded memory growth
   if (serverCoverCache.size > 500) {

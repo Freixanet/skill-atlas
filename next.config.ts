@@ -2,10 +2,6 @@ import type {NextConfig} from 'next';
 
 const staticExport = process.env.SKILL_ATLAS_STATIC_EXPORT === '1';
 const pagesOrigin = process.env.PAGES_FRONTEND_ORIGIN;
-const learningRuntimeFiles = [
-  './node_modules/pyodide/*',
-  './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
-];
 
 const nextConfig: NextConfig = {
   // Pages serves the UI. API route handlers use route.ts and run on the server build.
@@ -17,11 +13,6 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_STATIC_EXPORT: staticExport ? '1' : '0',
   },
   reactStrictMode: true,
-  serverExternalPackages: ['pdf-parse', 'pyodide'],
-  outputFileTracingIncludes: {
-    '/api/orchestrator/study': learningRuntimeFiles,
-    '/api/orchestrator/exam': learningRuntimeFiles,
-  },
   eslint: {
     ignoreDuringBuilds: true,
   },

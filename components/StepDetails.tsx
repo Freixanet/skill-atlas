@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { SourceLink } from './SourceLink';
 import { SourceList } from './SourceList';
 import { useCopyText } from '@/hooks/use-copy-text';
 import type { AtomicBlock, CurriculumUnit, PrimarySource } from '@/lib/types';
@@ -48,6 +49,13 @@ export function StepDetails({ getStudyPrompt, unit, blocks, sources }: StepDetai
               <li key={block.id} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4 marker:font-semibold marker:text-indigo-700">
                 <h4 className="inline font-semibold leading-snug wrap-anywhere text-slate-900">{block.title}</h4>
                 <p className="reading-text mt-2 text-slate-700">{block.competencies}</p>
+                {block.sourceAnchors?.map(anchor => {
+                  const source = sources.find(item => item.id === anchor.sourceId);
+                  if (!source) return null;
+                  return <div key={anchor.sourceId} className="mt-2 text-sm text-slate-600">
+                    {source.url ? <SourceLink href={source.url} label={anchor.section} accessibleName={`${source.title} · ${anchor.section}`} /> : anchor.section}
+                  </div>;
+                })}
               </li>
             ))}
           </ol>

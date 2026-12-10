@@ -159,9 +159,17 @@ export function pruneOptionalBranch(curriculum: Curriculum, unitId: string): Cur
   const blocks = curriculum.blocks.filter(block => !removed.has(block.unitId));
   const referenced = new Set(blocks.flatMap(block => block.sourceIds));
   const keptBlocks = new Set(blocks.map(block => block.id));
+  const activeUnit = units.find(unit => unit.id === curriculum.activeUnitId) ?? units[0];
+  const activeBlock = activeUnit.blockIds.includes(curriculum.activeBlockId)
+    ? curriculum.activeBlockId : activeUnit.blockIds[0];
+  const moved = activeBlock !== curriculum.activeBlockId;
   const now = new Date().toISOString();
   return {
     ...curriculum, id: `curr_${crypto.randomUUID()}`, title: `${curriculum.title} · ruta reducida`, units, blocks,
+    activeUnitId: activeUnit.id, activeBlockId: activeBlock,
+    activePlane: moved ? 1 : curriculum.activePlane, turnCount: moved ? 0 : curriculum.turnCount,
+    debts: curriculum.debts.filter(debt => keptBlocks.has(debt.blockId)),
+    loadedPdfIds: moved ? [] : curriculum.loadedPdfIds.filter(id => referenced.has(id)),
     sources: curriculum.sources.filter(source => referenced.has(source.id)).map(source => ({ ...source, unitIds: source.unitIds.filter(id => !removed.has(id)) })),
     research: curriculum.research ? {
       ...curriculum.research,

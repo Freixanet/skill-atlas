@@ -181,10 +181,5 @@ export function hasSourceEvidence(source: PrimarySource, citations: GroundingCit
   if (!source.url || !isSpecificSource(source.url) || !source.evidenceUrl) return false;
   const match = citations.find(citation => hasEvidence(source.evidenceUrl!, [citation]));
   if (!match) return false;
-  if (hasEvidence(source.url, [match])) return true;
-  // A bibliographic database or a search redirect can use a different URL for the same work.
-  const words = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^\w\u00c0-\uffff]+/).filter(word => word.length >= 3);
-  const titleWords = [...new Set(words(source.title))];
-  const evidenceWords = new Set(words(match.title));
-  return titleWords.length > 0 && titleWords.filter(word => evidenceWords.has(word)).length >= Math.ceil(titleWords.length * 0.75);
+  return hasEvidence(source.url, [match]);
 }

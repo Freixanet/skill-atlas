@@ -10,6 +10,8 @@ import {
   parseMasterMarkdown,
 } from './curriculum-engine';
 import { DEMO_CURRICULUM } from './seed-data';
+import { pruneOptionalBranch } from './learning-session';
+import { hasSourceEvidence } from './learning-contract';
 
 test('detectInputLane routes single discipline words to Carril C and micro questions to Carril A', () => {
   assert.equal(detectInputLane('Copywriting').lane, 'C');
@@ -152,3 +154,26 @@ test('computeUnitProgress, computeThreeAxisCoverage, computeContextHealth and AP
   assert.match(apa, /Bibliografía Primaria 1:1/);
 });
 
+
+test('beginner phrasing does not shorten a whole discipline and editable exports reopen', () => {
+  assert.equal(detectInputLane('Póker Texas Hold’em').lane, 'C');
+  assert.equal(detectInputLane('Quiero aprender Póker Texas Hold’em desde cero').lane, 'C');
+  const edited = generateMasterMarkdown(DEMO_CURRICULUM).replace(/^# Archivo Maestro: .+$/m, '# Archivo Maestro: Mi mapa revisado');
+  const parsed = parseMasterMarkdown(edited);
+  assert.ok(parsed.ok && parsed.curriculum.title === 'Mi mapa revisado');
+});
+
+test('removing the active branch gives an importable copy', () => {
+  const reduced = pruneOptionalBranch(DEMO_CURRICULUM, DEMO_CURRICULUM.activeUnitId);
+  const result = parseMasterMarkdown(JSON.stringify({ format: 'skill-atlas', version: 1, map: reduced }));
+  assert.ok(result.ok);
+  assert.equal(result.curriculum.activeUnitId, 'U1');
+  assert.equal(result.curriculum.activeBlockId, 'B01');
+});
+
+test('a matching citation title does not validate another destination', () => {
+  const title = 'Reglas oficiales del torneo';
+  const evidenceUrl = 'https://cita.example/articulo';
+  const source = { ...DEMO_CURRICULUM.sources[0], title, url: 'https://obra.example/obra-sin-verificar', evidenceUrl };
+  assert.equal(hasSourceEvidence(source, [{ uri: evidenceUrl, title }]), false);
+});

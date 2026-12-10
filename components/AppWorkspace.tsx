@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Lightbulb,
   Loader2,
@@ -24,24 +23,17 @@ import { getApiUrl } from '@/lib/api-url';
 import { detectInputLane, generateHandoffPrompt, generateMasterMarkdown, getUnitSources, parseMasterMarkdown } from '@/lib/curriculum-engine';
 import { pruneOptionalBranch } from '@/lib/learning-session';
 import { brandFont } from '@/lib/fonts';
-import {
-  auth,
-  createCurriculumDoc,
-  loadUserCurricula,
-  logOut,
-  signInWithGoogle,
-} from '@/lib/firebase';
-import { DEMO_CURRICULUM } from '@/lib/seed-data';
+import { PREVIEW_MAP as DEMO_CURRICULUM } from '@/lib/preview-map';
 import type { Curriculum } from '@/lib/types';
 
-const LOCAL_STORAGE_KEY = 'sin_huecos_curricula_v1';
+const LOCAL_STORAGE_KEY = 'skill_atlas_preview_maps_v1';
 const iconButton = 'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50';
 
-function getDisplayDuration(curriculum: Curriculum): string {
+function getDisplayDuration(curriculum: Curriculum): string | undefined {
   if (curriculum.estimatedDuration) return curriculum.estimatedDuration;
   if (curriculum.lane === 'A') return '2–5 minutos';
   if (curriculum.lane === 'B') return '15–30 minutos';
-  return `${Math.max(6, curriculum.units.length * 2)} semanas`;
+  return undefined;
 }
 
 export function AppWorkspace() {
@@ -67,132 +59,51 @@ export function AppWorkspace() {
   const { copy: copyMap, result: copyMapResult } = useCopyText();
   const [showAllSources, setShowAllSources] = useState(false);
 
-  // Optional Google Cloud Sync
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [authLoading, setAuthLoading] = useState(false);
-  const [cloudMessage, setCloudMessage] = useState<string>();
-
   const activeCurriculum = useMemo(
-    () => curricula.find((c) => c.id === activeCurriculumId) ?? curricula[0] ?? DEMO_CURRICULUM,
+    () => activeCurriculumId === DEMO_CURRICULUM.id ? DEMO_CURRICULUM : curricula.find(c => c.id === activeCurriculumId) ?? DEMO_CURRICULUM,
     [curricula, activeCurriculumId]
   );
 
-  // Hydrate saved maps from localStorage (preserving fresh demo covers, short summaries, level & duration)
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve().then(() => {
+    queueMicrotask(() => {
       if (cancelled) return;
       try {
-        const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as Curriculum[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const hydrated = parsed.map((c) => {
-              if (c.id !== DEMO_CURRICULUM.id) return c;
-              const seedSourceById = new Map(DEMO_CURRICULUM.sources.map((s) => [s.id, s]));
-              const shortById = new Map(DEMO_CURRICULUM.units.map((u) => [u.id, u.shortSummary]));
-              return {
-                ...c,
-                level: c.level ?? DEMO_CURRICULUM.level,
-                estimatedDuration: c.estimatedDuration ?? DEMO_CURRICULUM.estimatedDuration,
-                sources: c.sources.map((s) => {
-                  const fresh = seedSourceById.get(s.id);
-                  return {
-                    ...s,
-                    title: fresh?.title ?? s.title,
-                    authorYear: fresh?.authorYear ?? s.authorYear,
-                    coverUrl: s.coverUrl ?? fresh?.coverUrl,
-                  };
-                }),
-                units: c.units.map((u) => ({
-                  ...u,
-                  shortSummary: u.shortSummary ?? shortById.get(u.id),
-                })),
-              };
-            });
-            setCurricula(hydrated);
-            setActiveCurriculumId(hydrated[0].id);
-            setSelectedUnitId(hydrated[0].activeUnitId || hydrated[0].units[0]?.id || 'U1');
-          }
+        const saved: Curriculum[] = JSON.parse(window.localStorage.getItem(LOCAL_STORAGE_KEY) ?? '[]');
+        if (Array.isArray(saved) && saved.length > 0) {
+          setCurricula(saved);
+          setActiveCurriculumId(saved[0].id);
+          setSelectedUnitId(saved[0].activeUnitId);
         }
       } catch {
-        // Keep seed map if localStorage is unreadable
+        setStorageError('No se pudieron leer los mapas de este navegador.');
+        return;
       }
       setMapsHydrated(true);
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
   // Save maps locally
   useEffect(() => {
     if (!mapsHydrated) return;
     try {
-      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(curricula));
+      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(curricula.filter(map => !map.isDemo)));
     } catch {
       queueMicrotask(() => setStorageError('El almacenamiento local está lleno. Copia el Archivo Maestro para conservar este avance.'));
     }
   }, [curricula, mapsHydrated]);
 
-  // Firebase Auth listener
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
-      setUser(firebaseUser);
-      setAuthReady(true);
-    });
-    return unsub;
-  }, []);
-
-  // Load saved cloud maps when signed in
-  const uid = user?.uid ?? null;
-  useEffect(() => {
-    if (!authReady || !uid || !mapsHydrated) return;
-    let cancelled = false;
-
-    const run = async () => {
-      try {
-        const remote = await loadUserCurricula(uid);
-        if (cancelled) return;
-        setCurricula(local => {
-          const merged = new Map(local.map(map => [map.id, map]));
-          for (const map of remote) if ((merged.get(map.id)?.updatedAtIso ?? '') < map.updatedAtIso) merged.set(map.id, map);
-          return [...merged.values()];
-        });
-      } catch {
-        if (!cancelled) setStorageError('Google no pudo cargar tus mapas. Puedes seguir utilizando las copias locales.');
-      }
-    };
-    void run();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, mapsHydrated, uid]);
-
-  const saveNewCurriculumToCloud = useCallback(
-    async (created: Curriculum) => {
-      if (!uid || created.ownerId !== uid || created.isDemo) return;
-      try {
-        await createCurriculumDoc(created, uid);
-      } catch {
-        setStorageError('Google no pudo sincronizar este avance. Está disponible en el dispositivo mientras haya espacio local.');
-      }
-    },
-    [uid]
-  );
-
   function saveCurriculum(curriculum: Curriculum) {
+    setMapsHydrated(true);
     setCurricula(previous => [curriculum, ...previous.filter(item => item.id !== curriculum.id)]);
     setActiveCurriculumId(curriculum.id);
     setSelectedUnitId(curriculum.activeUnitId);
-    void saveNewCurriculumToCloud(curriculum);
   }
 
   function importMaster(event: React.FormEvent) {
     event.preventDefault();
-    const imported = parseMasterMarkdown(importText, uid ?? 'local-user');
+    const imported = parseMasterMarkdown(importText, 'local-user');
     if (!imported.ok) return setImportError(imported.error);
     try {
       const current = curricula.find(item => item.id === imported.curriculum.id);
@@ -241,13 +152,13 @@ export function AppWorkspace() {
       if (!response.ok || !data?.curriculum) throw new Error(data?.error ?? 'El servidor no pudo generar el mapa.');
       const created: Curriculum = {
         ...data.curriculum,
-        ownerId: uid || 'local-user',
+        ownerId: 'local-user',
         isDemo: false,
       };
       saveCurriculum(created);
       setTopicInput('');
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : 'Error al generar el mapa.');
+      setCreateError(err instanceof TypeError ? 'No pudimos conectar con el generador. Comprueba que Skill Atlas está abierto y vuelve a intentarlo.' : err instanceof Error ? err.message : 'No se pudo generar el mapa.');
     } finally {
       setIsCreating(false);
     }
@@ -268,45 +179,14 @@ export function AppWorkspace() {
     savedMapsDialog.current?.close();
   }
 
-  async function handleSignIn() {
-    setAuthLoading(true);
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      console.error('Google Sign-In failed:', err);
-    } finally {
-      setAuthLoading(false);
-    }
-  }
-
-  async function handleSignOut() {
-    try {
-      await logOut();
-    } catch (err) {
-      console.error('Sign-Out failed:', err);
-    }
-  }
-
-  async function saveActiveMapToGoogle() {
-    if (!uid) return;
-    const now = new Date().toISOString();
-    const map: Curriculum = {
-      ...activeCurriculum, ownerId: uid,
-      id: activeCurriculum.isDemo ? `curr_${crypto.randomUUID()}` : activeCurriculum.id,
-      isDemo: false, updatedAtIso: now,
-    };
-    setAuthLoading(true);
-    setCloudMessage(undefined);
-    try {
-      await createCurriculumDoc(map, uid);
-      setCurricula(previous => [map, ...previous.filter(item => item.id !== map.id)]);
-      setActiveCurriculumId(map.id);
-      setCloudMessage('Mapa guardado en Google.');
-    } catch {
-      setStorageError('Google no pudo guardar este mapa. Puedes conservarlo desde «Copiar mapa».');
-    } finally {
-      setAuthLoading(false);
-    }
+  function downloadMap() {
+    const data = JSON.stringify({ format: 'skill-atlas', version: 1, map: activeCurriculum }, null, 2);
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'skill-atlas-mapa.json';
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // Selected step details
@@ -330,7 +210,6 @@ export function AppWorkspace() {
 
   const displayLevel = activeCurriculum.level?.trim();
   const displayDuration = getDisplayDuration(activeCurriculum);
-  const saveLabel = user ? 'Guardar este mapa en Google' : 'Guardar tus mapas con Google';
 
   return (
     <div className="min-h-screen bg-[#f8f9fc] flex flex-col">
@@ -385,16 +264,8 @@ export function AppWorkspace() {
             >
               Mis mapas
             </button>
-            <button
-              type="button"
-              disabled={authLoading}
-              aria-busy={authLoading}
-              onClick={user ? saveActiveMapToGoogle : handleSignIn}
-              aria-label={saveLabel}
-              title={saveLabel}
-              className={`${iconButton} ${user ? 'text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
-            >
-              {authLoading ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Bookmark aria-hidden="true" className="size-4" />}
+            <button type="button" onClick={downloadMap} aria-label="Descargar mapa" title="Descargar mapa" className={iconButton}>
+              <Bookmark aria-hidden="true" className="size-4" />
             </button>
             <AiSettings
               activeProvider={aiCredential?.provider ?? null}
@@ -418,20 +289,20 @@ export function AppWorkspace() {
           </p>
         )}
         {storageError && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{storageError}</p>}
-        {cloudMessage && <p role="status" className="text-sm text-emerald-700">{cloudMessage}</p>}
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0 flex-1 basis-[22rem] space-y-1.5">
+            {activeCurriculum.isDemo && <p className="text-sm font-semibold text-indigo-700">Mapa de ejemplo</p>}
             <h1 className="text-2xl font-bold leading-tight text-slate-900 wrap-anywhere sm:text-[32px]">
               {activeCurriculum.title}
             </h1>
             <ul role="list" aria-label="Datos del mapa" className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-slate-600">
               <li>{activeCurriculum.units.length} {activeCurriculum.units.length === 1 ? 'paso' : 'pasos'}</li>
               {displayLevel && <li className="inline-flex items-baseline gap-2"><span aria-hidden="true" className="text-slate-400">·</span>{displayLevel}</li>}
-              <li className="inline-flex items-baseline gap-2">
+              {displayDuration && <li className="inline-flex items-baseline gap-2">
                 <span aria-hidden="true" className="text-slate-400">·</span>
                 <EstimateSummary key={activeCurriculum.id} duration={displayDuration} />
-              </li>
+              </li>}
             </ul>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -450,7 +321,7 @@ export function AppWorkspace() {
               type="button"
               aria-label="Copiar mapa"
               title="Copiar mapa"
-              onClick={() => void copyMap(generateMasterMarkdown(activeCurriculum))}
+              onClick={() => void copyMap(generateMasterMarkdown(activeCurriculum, false))}
               className={`${iconButton} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
             >
               {copyMapResult === 'copied' ? <Check aria-hidden="true" className="size-[18px] text-emerald-700" /> : <Copy aria-hidden="true" className="size-[18px]" />}
@@ -460,12 +331,24 @@ export function AppWorkspace() {
         {copyMapResult === 'copied' && <p role="status" className="text-sm text-emerald-700">Mapa copiado.</p>}
         {copyMapResult === 'error' && <p role="alert" className="text-sm text-red-700">No se pudo copiar el mapa. Comprueba el permiso del portapapeles.</p>}
 
+        <nav aria-label="Pasos del mapa" className="flex flex-wrap gap-2 sm:hidden">
+          {activeCurriculum.units.map((unit, index) => (
+            <button key={unit.id} type="button" aria-pressed={selectedUnit?.id === unit.id}
+              onClick={() => setSelectedUnitId(unit.id)}
+              className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 text-left text-sm font-medium text-slate-800 aria-pressed:border-indigo-500 aria-pressed:bg-indigo-50 aria-pressed:text-indigo-900">
+              {index + 1}. {unit.title}
+            </button>
+          ))}
+        </nav>
+
+        <div className="hidden sm:block">
         <MapCanvas
           key={activeCurriculum.id}
           curriculum={activeCurriculum}
           selectedUnitId={selectedUnit?.id ?? 'U1'}
           onSelectUnit={setSelectedUnitId}
         />
+        </div>
 
         {selectedUnit && (
           <StepDetails
@@ -503,7 +386,7 @@ export function AppWorkspace() {
           </form>
         </div>
         <ul className="mt-3 space-y-1">
-          {curricula.map((curriculum) => (
+          {curricula.filter(map => !map.isDemo).map((curriculum) => (
             <li key={curriculum.id}>
               <button
                 type="button"
@@ -517,11 +400,11 @@ export function AppWorkspace() {
             </li>
           ))}
         </ul>
+        <button type="button" onClick={() => selectSavedMap(DEMO_CURRICULUM)} className="mt-3 min-h-10 rounded-xl px-3 text-sm text-slate-700">Ver ejemplo</button>
         <button type="button" onClick={() => {
           savedMapsDialog.current?.close();
           importDialog.current?.showModal();
         }} className="mt-3 min-h-10 rounded-lg px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Importar Archivo Maestro</button>
-        {user && <button type="button" onClick={() => void handleSignOut()} className="mt-3 min-h-10 rounded-lg px-3 text-sm text-slate-600 hover:bg-slate-100">Cerrar sesión de Google</button>}
       </dialog>
 
       <dialog ref={importDialog} aria-labelledby="import-title" className="m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/35">
@@ -530,7 +413,13 @@ export function AppWorkspace() {
           <form method="dialog"><button type="submit" aria-label="Cerrar importación" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><X aria-hidden="true" className="size-5" /></button></form>
         </div>
         <form onSubmit={importMaster} className="mt-3 space-y-3">
-          <label className="block text-sm font-medium">Pega el Archivo Maestro o un traspaso completo<textarea required rows={7} value={importText} onChange={event => setImportText(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm" /></label>
+          <label className="block text-sm font-medium">Pega el contenido del mapa<textarea required rows={7} value={importText} onChange={event => setImportText(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm" /></label>
+          <label className="block text-sm text-slate-700">O selecciona un archivo de mapa
+            <input type="file" accept=".json,.md,.txt" className="mt-1 block max-w-full" onChange={async event => {
+              const file = event.currentTarget.files?.[0];
+              if (file) setImportText(await file.text());
+            }} />
+          </label>
           {importError && <p role="alert" className="text-sm text-red-700">{importError}</p>}
           <button type="submit" className="min-h-10 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700">Importar mapa</button>
         </form>

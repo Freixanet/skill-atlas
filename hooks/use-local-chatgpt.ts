@@ -23,9 +23,13 @@ export function useLocalChatGPT() {
 
   useEffect(() => {
     if (window.location.hostname !== '127.0.0.1') return;
-    void refresh();
+    let alive = true;
+    queueMicrotask(() => { if (alive) void refresh(); });
     window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+    return () => {
+      alive = false;
+      window.removeEventListener('focus', refresh);
+    };
   }, [refresh]);
 
   useEffect(() => {

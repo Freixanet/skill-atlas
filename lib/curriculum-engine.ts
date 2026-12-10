@@ -49,7 +49,9 @@ export function detectInputLane(rawInput: string, explicitLane?: LaneType): Inpu
     return { mode: 'new', lane: explicitLane, cleanedTopic: trimmed };
   }
 
-  const words = trimmed.split(/\s+/).filter(Boolean);
+  const scopeText = trimmed.replace(/^(?:quiero aprender|quiero estudiar|aprende|aprender)\s+/i, '')
+    .replace(/\s+(?:desde cero|para principiantes)[.!?]*$/i, '').trim();
+  const words = scopeText.split(/\s+/).filter(Boolean);
   const lower = trimmed.toLowerCase();
 
   const microMarkers = ['qué es', 'que es', 'diferencia entre', 'cómo funciona', 'como funciona', 'fórmula de', 'formula de'];
@@ -300,7 +302,7 @@ export function evaluateSessionGates(curriculum: Curriculum): SessionGatesState 
 /**
  * Generates the exact shielded Markdown Master File (Archivo Maestro) from the skill specification.
  */
-export function generateMasterMarkdown(curriculum: Curriculum): string {
+export function generateMasterMarkdown(curriculum: Curriculum, includeSnapshot = true): string {
   const validatedUnits = curriculum.units.filter((u) => u.status === 'validada').length;
   const completedBlocks = curriculum.blocks.filter((b) => b.completedPlanes.length >= 4).length;
   const totalAudits = curriculum.lane === 'A' ? 0 : Math.ceil(curriculum.units.length / 3);
@@ -372,6 +374,7 @@ export function generateMasterMarkdown(curriculum: Curriculum): string {
 
   lines.push('', `- Turnos del estudio activo: ${curriculum.turnCount}.`);
   if (curriculum.epistemicBoundaryNote) lines.push('', `- Límite epistémico: ${curriculum.epistemicBoundaryNote}`);
+  if (!includeSnapshot) return lines.join('\n');
   const snapshot = new TextEncoder().encode(JSON.stringify(curriculum));
   const binary = Array.from(snapshot, byte => String.fromCharCode(byte)).join('');
   lines.push('', `<!-- skill-atlas-state-v1\n${btoa(binary)}\n-->`);
@@ -401,7 +404,7 @@ export function generateHandoffPrompt(
     activePlane: sameUnit ? curriculum.activePlane : 1,
     learning: { mode, handoff: kind, history: [], projectConfirmed: curriculum.learning?.projectConfirmed },
   };
-  const masterMd = generateMasterMarkdown(handoffState);
+  const masterMd = generateMasterMarkdown(handoffState, false);
 
   const closedList =
     closedPdfs.length > 0
@@ -458,7 +461,7 @@ ${validated.map(candidate => {
 
   return `@aprendizaje-sin-huecos
 ${headerTag}
-Ejecuta Zoom Micro-Curricular si se estrena unidad, verifica PDFs adjuntos, haz reenganche de 2 líneas y abre el bloque/plano exacto pendiente.
+Ayúdame a estudiar «${unit?.title ?? unitId}». Empieza con un ejemplo concreto y explica los términos nuevos. Usa las fuentes de este mapa, distingue sus límites y termina con un micro-reto. Si tienes Aprendizaje Sin Huecos, sigue sus cuatro planos y sus reglas de continuidad.
 
 ${masterMd}
 
@@ -479,12 +482,23 @@ export function parseMasterMarkdown(
   if (!md) {
     return { ok: false, error: 'El Archivo Maestro está vacío. Pega un documento Markdown válido.' };
   }
+  if (md.startsWith('{')) {
+    try {
+      const file = JSON.parse(md);
+      if (file.format !== 'skill-atlas' || file.version !== 1) return { ok: false, error: 'Esta versión del archivo de mapa no es compatible.' };
+      return { ok: true, curriculum: { ...readCurriculum(file.map), ownerId } };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'El archivo del mapa no es válido.' };
+    }
+  }
   if (md.includes('<!-- skill-atlas-state-v1')) {
     try {
       const encoded = md.match(/<!-- skill-atlas-state-v1\s+([A-Za-z0-9+/=]+)\s+-->/)?.[1];
       if (!encoded) return { ok: false, error: 'El estado del Archivo Maestro está incompleto.' };
       const content = new TextDecoder().decode(Uint8Array.from(atob(encoded), character => character.charCodeAt(0)));
-      return { ok: true, curriculum: { ...readCurriculum(JSON.parse(content)), ownerId } };
+      const restored = readCurriculum(JSON.parse(content));
+      const visibleTitle = md.match(/^#\s+Archivo Maestro:\s*(.+)$/m)?.[1]?.trim();
+      return { ok: true, curriculum: { ...restored, title: visibleTitle || restored.title, ownerId } };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : 'El estado del Archivo Maestro no es válido.' };
     }
@@ -524,7 +538,8 @@ export function parseMasterMarkdown(
       kind,
       authorYear: authorYear.trim(),
       title: restTitle.join(' - ').trim() || authorYear.trim(),
-      scopeNote: sMatch[4].trim(),
+      scopeNote: sMatch[4].split(/ \| Obra: /)[0].trim(),
+      url: sMatch[4].match(/ \| Obra: (https?:\/\/\S+)/)?.[1],
       unitIds: Array.from(new Set(unitMentions)),
     });
   }

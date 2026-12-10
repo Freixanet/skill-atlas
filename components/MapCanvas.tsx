@@ -69,8 +69,9 @@ export function MapCanvas({
     PAD_X * 2 + dag.maxColumns * NODE_W + Math.max(0, dag.maxColumns - 1) * COL_GAP;
   const canvasH =
     PAD_Y * 2 + dag.maxRows * NODE_H + Math.max(0, dag.maxRows - 1) * ROW_GAP;
-  const viewport = useMapViewport({ width: canvasW, height: canvasH });
-  const { x, y, zoom } = viewport.camera;
+  const { camera, viewportRef, onPointerDown, onPointerMove, onPointerEnd, onKeyDown,
+    suppressClick, isDragging, spacePanning, reveal, zoomAtCenter, reset, fit } = useMapViewport({ width: canvasW, height: canvasH });
+  const { x, y, zoom } = camera;
 
   const nodePositions = useMemo(() => {
     const map = new Map<string, { x: number; y: number }>();
@@ -107,27 +108,27 @@ export function MapCanvas({
   return (
     <div className="relative rounded-2xl border border-slate-200/90 bg-[#fafbfd] overflow-hidden pb-14">
       <div
-        ref={viewport.viewportRef}
+        ref={viewportRef}
         data-testid="map-canvas-viewport"
         role="region"
         aria-label="Pizarra del mapa"
         aria-describedby={helpId}
         tabIndex={0}
-        onPointerDown={viewport.onPointerDown}
-        onPointerMove={viewport.onPointerMove}
-        onPointerUp={viewport.onPointerEnd}
-        onPointerCancel={viewport.onPointerEnd}
-        onLostPointerCapture={viewport.onPointerEnd}
-        onKeyDown={viewport.onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onLostPointerCapture={onPointerEnd}
+        onKeyDown={onKeyDown}
         onClickCapture={(event) => {
-          if (event.detail > 0 && viewport.suppressClick.current) {
+          if (event.detail > 0 && suppressClick.current) {
             event.preventDefault();
             event.stopPropagation();
           }
         }}
         className={`relative overflow-clip touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 ${
-          viewport.isDragging ? 'cursor-grabbing [&_button]:cursor-grabbing' :
-            viewport.spacePanning ? 'cursor-grab [&_button]:cursor-grab' : 'cursor-grab'
+          isDragging ? 'cursor-grabbing [&_button]:cursor-grabbing' :
+            spacePanning ? 'cursor-grab [&_button]:cursor-grab' : 'cursor-grab'
         }`}
         style={{
           height: Math.min(canvasH, 504),
@@ -203,12 +204,11 @@ export function MapCanvas({
                   onClick={() => onSelectUnit(node.unit.id)}
                   onFocus={(event) => {
                     if (event.currentTarget.matches(':focus-visible')) {
-                      viewport.reveal(pos, { width: NODE_W, height: NODE_H });
+                      reveal(pos, { width: NODE_W, height: NODE_H });
                     }
                   }}
                   aria-pressed={isSelected}
-                  aria-label={`${paddedNum}. ${node.unit.title}`}
-                  aria-description={prerequisites}
+                  aria-label={[`${paddedNum}. ${node.unit.title}`, prerequisites].filter(Boolean).join(" · ")}
                   style={{
                     left: pos.x,
                     top: pos.y,
@@ -240,7 +240,7 @@ export function MapCanvas({
       <div className="absolute bottom-3 left-3.5 z-10 inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-1.5 py-1 shadow-xs">
         <button
           type="button"
-          onClick={() => viewport.zoomAtCenter(1.15)}
+          onClick={() => zoomAtCenter(1.15)}
           aria-label="Acercar mapa"
           className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
         >
@@ -248,7 +248,7 @@ export function MapCanvas({
         </button>
         <button
           type="button"
-          onClick={() => viewport.zoomAtCenter(1 / 1.15)}
+          onClick={() => zoomAtCenter(1 / 1.15)}
           aria-label="Alejar mapa"
           className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
         >
@@ -256,7 +256,7 @@ export function MapCanvas({
         </button>
         <button
           type="button"
-          onClick={viewport.reset}
+          onClick={reset}
           aria-label="Restablecer zoom al 100%"
           title="Restablecer zoom al 100%"
           className={`${monoFont.className} cursor-pointer rounded-lg px-1.5 py-1 text-xs tabular-nums text-slate-600 hover:bg-slate-100`}
@@ -266,7 +266,7 @@ export function MapCanvas({
         <span className="w-px h-4 bg-slate-200 mx-0.5" aria-hidden="true" />
         <button
           type="button"
-          onClick={viewport.fit}
+          onClick={fit}
           aria-label="Ajustar mapa a la pantalla"
           title="Centrar"
           className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
